@@ -42,9 +42,13 @@ impl Mpv {
             );
             ensure!(
                 !module.is_null(),
-                "Could not load {} · {}",
-                path.display(),
-                std::io::Error::last_os_error()
+                "{}",
+                lf!(
+                    "Could not load {} · {}",
+                    "无法加载 {} · {}",
+                    path.display(),
+                    std::io::Error::last_os_error()
+                )
             );
             let mut p = Mpv {
                 module,
@@ -52,13 +56,16 @@ impl Mpv {
             };
             let create: unsafe extern "C" fn() -> Handle = p.symbol(c"mpv_create")?;
             p.handle = create();
-            ensure!(!p.handle.is_null(), "mpv_create failed");
+            ensure!(
+                !p.handle.is_null(),
+                l!("mpv_create failed", "mpv_create 失败")
+            );
             Ok(p)
         }
     }
     pub unsafe fn symbol<T: Copy>(&self, name: &CStr) -> Result<T> {
         let ptr = unsafe { GetProcAddress(self.module, name.as_ptr().cast()) }
-            .context("Incompatible libmpv version")?;
+            .context(l!("Incompatible libmpv version", "libmpv 版本不兼容"))?;
         Ok(unsafe { std::mem::transmute_copy(&ptr) })
     }
     fn check(&self, n: i32, what: &str) -> Result<()> {

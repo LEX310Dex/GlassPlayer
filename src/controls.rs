@@ -54,42 +54,84 @@ fn action(key: &str) -> &'static str {
 fn preset(k: &str) -> Option<usize> {
     k.strip_prefix("preset").and_then(|s| s.parse().ok())
 }
-fn confirmation(op: &str) -> Option<&'static [&'static str]> {
+fn confirmation(op: &str) -> Option<Vec<&'static str>> {
     Some(match op {
-        "clear" => &[
-            "Remove the current list?",
-            "Only the list entries go. Your video files stay on disk.",
+        "clear" => vec![
+            l!("Remove the current list?", "移除当前列表？"),
+            l!(
+                "Only the list entries go. Your video files stay on disk.",
+                "仅移除播放列表中的记录，本地视频会保留。"
+            ),
         ],
-        "clearHistory" => &[
-            "Clear playback history?",
-            "Clears history and progress. Your video files stay on disk.",
+        "clearHistory" => vec![
+            l!("Clear playback history?", "清空播放历史？"),
+            l!(
+                "Clears history and progress. Your video files stay on disk.",
+                "将清除播放记录与进度，本地视频会保留。"
+            ),
         ],
-        "reset" => &[
-            "Restore default settings?",
-            "Your playlists and history are kept.",
+        "reset" => vec![
+            l!("Restore default settings?", "恢复播放器的默认设置？"),
+            l!(
+                "Your playlists and history are kept.",
+                "保留播放列表和历史记录。"
+            ),
         ],
-        "toggle:menu" => &[
-            "Change the File Explorer menu?",
-            "Changes \"Open in GlassPlayer\" for the current user.",
+        "toggle:menu" => vec![
+            l!("Change the File Explorer menu?", "更改资源管理器右键菜单？"),
+            l!(
+                "Changes \"Open in GlassPlayer\" for the current user.",
+                "更改当前用户的「在 GlassPlayer 中打开」菜单。"
+            ),
         ],
-        "toggle:thumb" => &[
-            "Change Windows video thumbnails?",
-            "Replaces the current handler. Turn off to restore it.",
+        "toggle:thumb" => vec![
+            l!(
+                "Change Windows video thumbnails?",
+                "更改 Windows 视频缩略图？"
+            ),
+            l!(
+                "Replaces the current handler. Turn off to restore it.",
+                "启用后会替代当前处理器，关闭时可恢复。"
+            ),
         ],
-        "defaults" => &[
-            "Register GlassPlayer as a player?",
-            "Then choose the default app in Windows Settings.",
+        "defaults" => vec![
+            l!(
+                "Register GlassPlayer as a player?",
+                "将 GlassPlayer 注册为候选播放器？"
+            ),
+            l!(
+                "Then choose the default app in Windows Settings.",
+                "继续后，请在 Windows 设置中选择默认应用。"
+            ),
         ],
-        "unregister" => &[
-            "Remove GlassPlayer from Windows?",
-            "Removes the menu, Open with and thumbnail entries.",
+        "unregister" => vec![
+            l!(
+                "Remove GlassPlayer from Windows?",
+                "撤销 GlassPlayer 的系统集成？"
+            ),
+            l!(
+                "Removes the menu, Open with and thumbnail entries.",
+                "将移除右键菜单、打开方式和缩略图注册。"
+            ),
         ],
-        "download" => &[
-            "Download and enable NVIDIA VFG?",
-            "For RTX 40 / 50 series. 179.1 MiB download, 204 MiB installed.",
-            "\"Agree & Enable\" accepts the NVIDIA Software License,",
-            "the AI product terms and the Open Model License.",
-            "Details: licenses/NVIDIA-VFG.txt in the install folder.",
+        "download" => vec![
+            l!("Download and enable NVIDIA VFG?", "下载并开启 NVIDIA VFG？"),
+            l!(
+                "For RTX 40 / 50 series. 179.1 MiB download, 204 MiB installed.",
+                "适用于 RTX 40 / 50 系列。下载约 179.1 MiB，安装约 204 MiB。"
+            ),
+            l!(
+                "\"Agree & Enable\" accepts the NVIDIA Software License,",
+                "点击「同意并启用」表示接受 NVIDIA 软件许可、"
+            ),
+            l!(
+                "the AI product terms and the Open Model License.",
+                "AI 产品专用条款和开放模型许可。"
+            ),
+            l!(
+                "Details: licenses/NVIDIA-VFG.txt in the install folder.",
+                "许可详情见安装目录内的 licenses/NVIDIA-VFG.txt。"
+            ),
         ],
         _ => return None,
     })
@@ -144,7 +186,7 @@ impl Player {
         self.lib.prefs["speed"] = json!(s);
         self.send(json!({"op":"speed","value":s}));
         self.save("speed");
-        self.toast(format!("Speed  {s}×"))
+        self.toast(lf!("Speed  {s}×", "播放速度  {s}×"))
     }
     pub fn change(&mut self, k: &str, v: Value, w: &mut Window) {
         if k == "speed" {
@@ -165,6 +207,16 @@ impl Player {
         }
         if k != "reset" {
             self.lib.prefs[k] = v;
+        }
+        if matches!(k, "language" | "reset") {
+            i18n::set(field(&self.lib.prefs, "language"));
+            self.sys.status.clear();
+            // The entry in File Explorer is written in the language too.
+            if shell::has_menu(&self.dir)
+                && let Err(e) = shell::player(&self.dir, true)
+            {
+                self.toast(e.to_string())
+            }
         }
         if matches!(k, "multiple" | "interpolator") {
             self.lib.prefs["multiple"] = json!(vfg::factor(&self.lib.prefs));
@@ -263,7 +315,10 @@ impl Player {
         self.browser.mode = mode.into();
         match picker::start(self.browser.serial, &dir, mode, self.push.clone()) {
             Ok(job) => self.browser.picker = Some(job),
-            Err(e) => self.toast(format!("Could not open the file window · {e}")),
+            Err(e) => self.toast(lf!(
+                "Could not open the file window · {e}",
+                "无法打开文件选择窗口 · {e}"
+            )),
         }
     }
     fn popup(&mut self, list: Vec<(String, String)>, selected: String, width: f32) {
@@ -339,7 +394,7 @@ impl Player {
         }
         self.sys.thumb = shell::enabled();
         self.sys.menu = shell::has_menu(dir);
-        self.toast("Windows integration updated");
+        self.toast(l!("Windows integration updated", "已更新系统集成"));
         Ok(())
     }
     fn download(&mut self) {
@@ -358,7 +413,7 @@ impl Player {
                 .arg(format!("/select,{path}"))
                 .spawn();
         } else {
-            self.toast("File not found")
+            self.toast(l!("File not found", "找不到此文件"))
         }
     }
     fn commit_edit(&mut self, w: &mut Window) {
@@ -374,14 +429,20 @@ impl Player {
                 self.lib.prefs["presets"][i]["speed"] = json!((v * 100.).round() / 100.);
                 self.save("")
             } else {
-                self.toast("Enter a value from 0.25 to 4")
+                self.toast(l!(
+                    "Enter a value from 0.25 to 4",
+                    "请输入 0.25 到 4 之间的数值"
+                ))
             }
         } else if let Ok(v) = input.parse::<u32>()
             && (1..=600).contains(&v)
         {
             self.change(&k, json!(v), w)
         } else {
-            self.toast("Enter a whole number from 1 to 600")
+            self.toast(l!(
+                "Enter a whole number from 1 to 600",
+                "请输入 1 到 600 之间的整数"
+            ))
         }
     }
     fn act(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) {
@@ -450,7 +511,7 @@ impl Player {
                 if self.ui.mini.is_some() {
                     self.leave_mini()
                 } else if !self.media.loaded {
-                    self.toast("Open a video first")
+                    self.toast(l!("Open a video first", "请先打开视频"))
                 } else if self.ui.full {
                     self.ui.mini_next = true;
                     w.toggle_fullscreen()
@@ -484,7 +545,7 @@ impl Player {
                     self.ui.info_scroll = 0.;
                     self.send(json!({"op":"info"}))
                 } else {
-                    self.toast("Open a video first")
+                    self.toast(l!("Open a video first", "请先打开视频"))
                 }
             }
             "fold" => {
@@ -511,7 +572,7 @@ impl Player {
             "mode" => {
                 let j = (num(&self.lib.prefs, "mode") as usize + 1) % 4;
                 self.change("mode", json!(j), w);
-                self.toast(MODES[j])
+                self.toast(mode_name(j))
             }
             "prev" | "next" => self.skip(if op == "prev" { -1 } else { 1 }, false, w),
             "play" => {
@@ -543,9 +604,9 @@ impl Player {
                 let mut list = vec![(
                     "toggle:thumbnails".to_string(),
                     if self.lib.prefs["thumbnails"] == true {
-                        "Hide Thumbnails"
+                        l!("Hide Thumbnails", "隐藏缩略图")
                     } else {
-                        "Show Thumbnails"
+                        l!("Show Thumbnails", "显示缩略图")
                     }
                     .to_string(),
                 )];
@@ -553,21 +614,21 @@ impl Player {
                     list.push((
                         "expand".into(),
                         if tab.expanded.is_empty() {
-                            "Expand All Folders"
+                            l!("Expand All Folders", "全部展开")
                         } else {
-                            "Collapse All Folders"
+                            l!("Collapse All Folders", "全部收起")
                         }
                         .into(),
                     ))
                 }
                 if !tab.items.is_empty() || !tab.root.is_empty() {
-                    list.push(("clear".into(), "Clear List".into()))
+                    list.push(("clear".into(), l!("Clear List", "清空列表").into()))
                 }
                 self.popup(list, String::new(), 195.)
             }
             "cancelScan" => {
                 self.browser.jobs.clear();
-                self.toast("Scan cancelled");
+                self.toast(l!("Scan cancelled", "已取消扫描"));
             }
             "tab" => {
                 self.lib.select(i);
@@ -583,7 +644,7 @@ impl Player {
                         (
                             format!("tab:{i}"),
                             if i == 0 {
-                                "Quick List".into()
+                                l!("Quick List", "临时列表").into()
                             } else {
                                 t.root.clone()
                             },
@@ -631,10 +692,10 @@ impl Player {
                     self.ui.context = f.clone();
                     self.popup(
                         [
-                            ("here", "Play in This Window"),
-                            ("new", "Open in New Window"),
-                            ("show", "Show in Folder"),
-                            ("remove", "Remove from List"),
+                            ("here", l!("Play in This Window", "在当前窗口播放")),
+                            ("new", l!("Open in New Window", "在新窗口打开")),
+                            ("show", l!("Show in Folder", "在文件夹中显示")),
+                            ("remove", l!("Remove from List", "从列表移除")),
                         ]
                         .map(|(k, t)| (k.into(), t.into()))
                         .into(),
@@ -652,7 +713,7 @@ impl Player {
                     .spawn()
                     .is_err()
                 {
-                    self.toast("Could not open a new window")
+                    self.toast(l!("Could not open a new window", "无法启动新窗口"))
                 }
             }
             "show" => self.reveal(self.ui.context.clone()),
@@ -753,7 +814,7 @@ impl Player {
                 self.lib.prefs = defaults();
                 self.change("reset", Value::Null, w);
                 self.update_images(w, cx);
-                self.toast("Default settings restored")
+                self.toast(l!("Default settings restored", "已恢复默认设置"))
             }
             _ => {}
         }
@@ -839,7 +900,7 @@ impl Player {
                     .enumerate()
                     .any(|(j, a)| Some(j) != idx && a["key"] == k)
             {
-                self.toast("That shortcut is already in use");
+                self.toast(l!("That shortcut is already in use", "快捷键已占用"));
                 return;
             } else if let Some(i) = idx {
                 p["presets"][i]["key"] = json!(k)
@@ -921,7 +982,11 @@ impl Player {
             )
         } else if matches!(k, "ArrowUp" | "ArrowDown") {
             self.volume(num(p, "volume") + if k == "ArrowUp" { 5. } else { -5. });
-            self.toast(format!("Volume  {}%", num(&self.lib.prefs, "volume")))
+            self.toast(lf!(
+                "Volume  {}%",
+                "音量  {}%",
+                num(&self.lib.prefs, "volume")
+            ))
         } else if !action(k).is_empty() {
             self.act(action(k), w, cx)
         }
@@ -955,7 +1020,11 @@ impl Player {
             s.info_scroll = (s.info_scroll - delta).clamp(0., s.info_limit)
         } else {
             self.volume(num(&self.lib.prefs, "volume") + 3. * delta.signum() as f64);
-            self.toast(format!("Volume  {}%", num(&self.lib.prefs, "volume")))
+            self.toast(lf!(
+                "Volume  {}%",
+                "音量  {}%",
+                num(&self.lib.prefs, "volume")
+            ))
         }
         cx.notify()
     }

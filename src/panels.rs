@@ -30,10 +30,10 @@ impl Player {
         let rife = selected == "rife";
         let mv = selected == "mvtools";
         if !rife && !mv && self.sys.download.is_some() {
-            return format!("Downloading · {}%", self.sys.percent);
+            return lf!("Downloading · {}%", "正在下载 · {}%", self.sys.percent);
         }
         if !rife && !mv && !self.sys.installed {
-            return "Optional download · 179.1 MiB".into();
+            return l!("Optional download · 179.1 MiB", "按需下载 · 179.1 MiB").into();
         }
         if self.lib.prefs["vfg"] != true {
             return if mv {
@@ -41,20 +41,26 @@ impl Player {
             } else if rife {
                 "RIFE 4.22 Lite · Vulkan"
             } else {
-                "Installed · 8 / 10-bit YUV"
+                l!("Installed · 8 / 10-bit YUV", "已安装 · 支持 8 / 10 位 YUV")
             }
             .into();
         }
         if !self.media.loaded {
-            return "On · waiting for playback".into();
+            return l!("On · waiting for playback", "已开启 · 等待播放").into();
         }
         let rate = num(t, "vfgRate");
         let status = num(t, "vfgStatus");
         if rate == 1. {
             return if rife {
-                "RIFE load protection · original frames first"
+                l!(
+                    "RIFE load protection · original frames first",
+                    "RIFE 负载保护 · 原帧优先"
+                )
             } else {
-                "4K speed protection · original frames first"
+                l!(
+                    "4K speed protection · original frames first",
+                    "4K 倍速保护 · 原帧优先"
+                )
             }
             .into();
         }
@@ -67,22 +73,25 @@ impl Player {
                 "VFG"
             };
             let mut msg = if rate > 0. && rate < status {
-                format!("{engine} adaptive {rate}×")
+                lf!("{engine} adaptive {rate}×", "{engine} 自适应 {rate}×")
             } else {
                 format!("{engine} {status}×")
             };
             let drops = field(t, "frame-drop-count").parse::<u64>().unwrap_or(0);
             if drops > 0 && (mv || rife) {
-                msg.push_str(&format!(" · dropped {drops}"))
+                msg.push_str(&lf!(" · dropped {drops}", " · 累计丢帧 {drops}"))
             }
             return msg;
         }
         match status as i32 {
-            -1 => "Skipped · source frame rate over limit",
-            -2 => "Skipped · resolution over limit",
-            -3 => "Unknown source frame rate",
-            -4 => "Already near the target frame rate",
-            _ => "Waiting for generated frames",
+            -1 => l!(
+                "Skipped · source frame rate over limit",
+                "已跳过 · 源帧率超限"
+            ),
+            -2 => l!("Skipped · resolution over limit", "已跳过 · 分辨率超限"),
+            -3 => l!("Unknown source frame rate", "未知源帧率"),
+            -4 => l!("Already near the target frame rate", "已接近目标帧率"),
+            _ => l!("Waiting for generated frames", "等待生成中间帧"),
         }
         .into()
     }
@@ -92,15 +101,18 @@ impl Player {
         let t = &m.tick;
         let fps = num(t, "estimated-vf-fps") * num(t, "speed");
         let mut a = vec![
-            ("Source FPS", format!("{:.3} fps", num(v, "container-fps"))),
             (
-                "Current FPS",
+                l!("Source FPS", "源帧率"),
+                format!("{:.3} fps", num(v, "container-fps")),
+            ),
+            (
+                l!("Current FPS", "当前帧率"),
                 if m.paused {
-                    "Paused".into()
+                    l!("Paused", "已暂停").into()
                 } else if fps > 0. && t["seeking"] != "yes" {
                     format!("{fps:.3} fps")
                 } else {
-                    "Measuring…".into()
+                    l!("Measuring…", "采样中…").into()
                 },
             ),
         ];
@@ -116,9 +128,9 @@ impl Player {
             filters.push("RTX HDR".into())
         }
         a.extend([
-            ("Enhancements", filters.join(" · ")),
+            (l!("Enhancements", "增强"), filters.join(" · ")),
             (
-                "Display Output",
+                l!("Display Output", "显示输出"),
                 pair(
                     v,
                     "video-target-params/primaries",
@@ -126,41 +138,63 @@ impl Player {
                 ),
             ),
             (
-                "Decoder",
+                l!("Decoder", "解码器"),
                 match field(v, "hwdec-current") {
-                    "no" => "Software",
+                    "no" => l!("Software", "软件解码"),
                     s => s,
                 }
                 .into(),
             ),
-            ("Video Codec", field(v, "video-format").to_uppercase()),
-            ("Dropped Frames", num(t, "frame-drop-count").to_string()),
-            ("Duration", clock(m.dur)),
+            (
+                l!("Video Codec", "视频编码"),
+                field(v, "video-format").to_uppercase(),
+            ),
+            (
+                l!("Dropped Frames", "丢帧"),
+                num(t, "frame-drop-count").to_string(),
+            ),
+            (l!("Duration", "时长"), clock(m.dur)),
         ]);
         let mut extra = vec![
-            ("Codec Details", field(v, "video-codec").to_string()),
             (
-                "Pixel Format",
+                l!("Codec Details", "视频格式"),
+                field(v, "video-codec").to_string(),
+            ),
+            (
+                l!("Pixel Format", "像素格式"),
                 field(v, "video-params/pixelformat").to_uppercase(),
             ),
             (
-                "Output Size",
+                l!("Output Size", "输出尺寸"),
                 dims(v, "video-out-params/w", "video-out-params/h"),
             ),
-            ("Color Matrix", field(v, "video-params/colormatrix").into()),
             (
-                "Dolby Vision",
+                l!("Color Matrix", "色彩矩阵"),
+                field(v, "video-params/colormatrix").into(),
+            ),
+            (
+                l!("Dolby Vision", "杜比视界"),
                 pair(v, "video-params/dovi-profile", "video-params/dolbyvision"),
             ),
             (
-                "Audio",
+                l!("Audio", "音频"),
                 pair(v, "audio-codec-name", "audio-params/hr-channels"),
             ),
         ];
         for (k, label, divisor, unit) in [
-            ("video-bitrate", "Video Bitrate", 1000., "kbps"),
-            ("display-fps", "Display", 1., "Hz"),
-            ("audio-params/samplerate", "Sample Rate", 1000., "kHz"),
+            (
+                "video-bitrate",
+                l!("Video Bitrate", "视频码率"),
+                1000.,
+                "kbps",
+            ),
+            ("display-fps", l!("Display", "显示器"), 1., "Hz"),
+            (
+                "audio-params/samplerate",
+                l!("Sample Rate", "采样率"),
+                1000.,
+                "kHz",
+            ),
         ] {
             let n = num(v, k);
             if n > 0. {
@@ -171,11 +205,11 @@ impl Player {
             }
         }
         for (label, k) in [
-            ("Renderer", "current-vo"),
-            ("Container", "file-format"),
-            ("Engine", "mpv-version"),
+            (l!("Renderer", "渲染器"), "current-vo"),
+            (l!("Container", "容器"), "file-format"),
+            (l!("Engine", "引擎"), "mpv-version"),
             ("FFmpeg", "ffmpeg-version"),
-            ("Decoder Drops", "decoder-frame-drop-count"),
+            (l!("Decoder Drops", "解码丢帧"), "decoder-frame-drop-count"),
         ] {
             extra.push((label, field(v, k).into()))
         }
@@ -216,18 +250,18 @@ impl Player {
         b.zone(
             [edge - 4., y + 7., 8., h - 14.],
             &format!("resize:{k}:x"),
-            "Double-click to reset size",
+            l!("Double-click to reset size", "双击还原尺寸"),
         );
         if !info || !self.ui.folded {
             b.zone(
                 [x + 7., y + h - 5., w - 14., 9.],
                 &format!("resize:{k}:y"),
-                "Double-click to reset size",
+                l!("Double-click to reset size", "双击还原尺寸"),
             );
             b.zone(
                 [edge - 9., y + h - 10., 17., 16.],
                 &format!("resize:{k}:{c}"),
-                "Double-click to reset size",
+                l!("Double-click to reset size", "双击还原尺寸"),
             )
         }
     }
@@ -258,7 +292,7 @@ impl Player {
             "info",
             "close",
             false,
-            "Close  I",
+            l!("Close  I", "关闭  I"),
         );
         self.grips(b, s.card, true);
         if s.folded {
@@ -314,9 +348,9 @@ impl Player {
                     b.text(
                         r,
                         if s.more {
-                            "▾  Fewer Details"
+                            l!("▾  Fewer Details", "▾  收起参数")
                         } else {
-                            "▸  More Details"
+                            l!("▸  More Details", "▸  更多参数")
                         },
                         fs,
                         b.soft,
@@ -336,15 +370,22 @@ impl Player {
                         [x + 15. + cw, pos, w - 30. - cw, line],
                         &t,
                         fs - 1.,
-                        if k == "Current FPS" { b.accent } else { b.fg },
+                        if k == l!("Current FPS", "当前帧率") {
+                            b.accent
+                        } else {
+                            b.fg
+                        },
                         1,
                         true,
                     );
                     b.zone(
                         [x + 15., pos, w - 30., line],
                         "block",
-                        if k == "Current FPS" {
-                            "Estimated from filter output, including playback speed"
+                        if k == l!("Current FPS", "当前帧率") {
+                            l!(
+                                "Estimated from filter output, including playback speed",
+                                "滤镜输出帧率估算值，已计入倍速"
+                            )
                         } else {
                             &t
                         },
@@ -355,7 +396,7 @@ impl Player {
             b.icon([x + 15., pos + 7., 19., 19.], "folder", true);
             b.text(
                 [x + 42., pos, w - 60., 34.],
-                "Show in Folder",
+                l!("Show in Folder", "在文件夹中显示"),
                 fs - 1.,
                 b.fg,
                 -1,
@@ -380,10 +421,10 @@ impl Player {
         let rw = w - 28.;
         self.surface(b, s.side, 1);
         let title = match panel {
-            "settings" => "Settings",
-            "history" => "History",
-            "tracks" => "Audio & Subtitles",
-            _ => "Playlist",
+            "settings" => l!("Settings", "设置"),
+            "history" => l!("History", "播放历史"),
+            "tracks" => l!("Audio & Subtitles", "音轨和字幕"),
+            _ => l!("Playlist", "播放列表"),
         };
         b.text(
             [l + 3., y + 1., rw - 50., 47.],
@@ -407,7 +448,7 @@ impl Player {
             b.btn(
                 [x + w - 112., y + 11., 55., 27.],
                 "clearHistory",
-                "Clear",
+                l!("Clear", "清空"),
                 false,
             )
         }
@@ -416,14 +457,20 @@ impl Player {
             "dismiss",
             "close",
             false,
-            "Close  Esc",
+            l!("Close  Esc", "收起  Esc"),
         );
         let mut top = y + 50.;
         if panel == "settings" {
             let gap = rw / 5.;
-            for (i, t) in ["Look", "Seek", "Enhance", "Speed", "System"]
-                .iter()
-                .enumerate()
+            for (i, t) in [
+                l!("Look", "外观"),
+                l!("Seek", "跳转"),
+                l!("Enhance", "增强"),
+                l!("Speed", "倍速"),
+                l!("System", "系统"),
+            ]
+            .iter()
+            .enumerate()
             {
                 b.btn(
                     [l + i as f32 * gap, top, gap - 3., 31.],
@@ -449,7 +496,11 @@ impl Player {
                     b.btn(
                         [tx, top, gap - 4. - close, 32.],
                         &format!("tab:{i}"),
-                        if i == 0 { "Quick List" } else { name(&t.root) },
+                        if i == 0 {
+                            l!("Quick List", "临时列表")
+                        } else {
+                            name(&t.root)
+                        },
                         selected,
                     );
                     if close > 0. {
@@ -458,7 +509,7 @@ impl Player {
                             "clear",
                             "close",
                             false,
-                            "Remove this folder list",
+                            l!("Remove this folder list", "移除此文件夹列表"),
                         )
                     }
                 }
@@ -468,17 +519,22 @@ impl Player {
                         "allTabs",
                         "more",
                         false,
-                        "All lists",
+                        l!("All lists", "全部列表"),
                     )
                 }
                 top += 40.;
             }
             let half = (rw - 38.) / 2.;
-            b.btn([l, top, half - 3., 32.], "append", "+  Add Videos", false);
+            b.btn(
+                [l, top, half - 3., 32.],
+                "append",
+                l!("+  Add Videos", "＋  添加视频"),
+                false,
+            );
             b.btn(
                 [l + half, top, half - 3., 32.],
                 "folder",
-                "+  Add Folder",
+                l!("+  Add Folder", "＋  添加文件夹"),
                 false,
             );
             b.tool(
@@ -486,7 +542,7 @@ impl Player {
                 "listMenu",
                 "more",
                 false,
-                "List options",
+                l!("List options", "列表选项"),
             );
             top += 42.;
             if !self.browser.jobs.is_empty() {
@@ -498,13 +554,21 @@ impl Player {
                     .sum();
                 b.text(
                     [l, top, rw - 66., 28.],
-                    format!("Scanning · videos found: {total}"),
+                    lf!(
+                        "Scanning · videos found: {total}",
+                        "扫描中 · 已找到 {total} 个视频"
+                    ),
                     b.fs - 1.,
                     b.accent,
                     -1,
                     false,
                 );
-                b.btn([l + rw - 62., top, 62., 28.], "cancelScan", "Cancel", false);
+                b.btn(
+                    [l + rw - 62., top, 62., 28.],
+                    "cancelScan",
+                    l!("Cancel", "取消"),
+                    false,
+                );
                 top += 34.;
             }
         }
@@ -515,7 +579,10 @@ impl Player {
         b.region([x + 7., top, w - 14., height], |b| match panel {
             "settings" => pos = self.settings(b, l, pos, rw),
             "tracks" => {
-                for (k, t, sel) in [("audio", "Audio", "aid"), ("sub", "Subtitles", "sid")] {
+                for (k, t, sel) in [
+                    ("audio", l!("Audio", "音轨"), "aid"),
+                    ("sub", l!("Subtitles", "字幕"), "sid"),
+                ] {
                     b.text([l, pos, rw, 39.], t, b.fs, b.accent, -1, true);
                     pos += 40.;
                     let v = &self.media.info;
@@ -523,7 +590,7 @@ impl Player {
                     b.btn(
                         [l, pos, rw, 31.],
                         &format!("{k}:no"),
-                        "Off",
+                        l!("Off", "关闭"),
                         id.is_empty() || id == "no",
                     );
                     pos += 37.;
@@ -547,7 +614,7 @@ impl Player {
                 b.btn(
                     [l, pos + 10., rw, 34.],
                     "subfile",
-                    "+  Load Subtitle File",
+                    l!("+  Load Subtitle File", "＋  加载本地字幕"),
                     true,
                 );
                 pos += 50.;
@@ -556,7 +623,10 @@ impl Player {
                 if self.lib.history.is_empty() {
                     b.text(
                         [l, pos + 28., rw, 34.],
-                        "Videos you play will appear here",
+                        l!(
+                            "Videos you play will appear here",
+                            "播放过的视频会显示在这里"
+                        ),
                         b.fs,
                         b.soft,
                         0,
@@ -587,7 +657,7 @@ impl Player {
                         format!(
                             "{}  /  {}",
                             if e.finished {
-                                "Watched".into()
+                                l!("Watched", "已看完").into()
                             } else {
                                 clock(e.pos)
                             },
@@ -604,7 +674,7 @@ impl Player {
                         &format!("removeHistory:{i}"),
                         "close",
                         false,
-                        "Remove from history",
+                        l!("Remove from history", "从历史移除"),
                     )
                 }
             }
@@ -614,7 +684,7 @@ impl Player {
                     b.icon([l + rw / 2. - 18., cy - 19., 36., 36.], "folder", true);
                     b.text(
                         [l, cy + 26., rw, 30.],
-                        "Drop videos or folders here",
+                        l!("Drop videos or folders here", "把视频或文件夹拖到窗口"),
                         b.fs,
                         b.fg,
                         0,
@@ -622,7 +692,10 @@ impl Player {
                     );
                     b.text(
                         [l, cy + 54., rw, 24.],
-                        "Each folder gets its own tab, with collapsible subfolders",
+                        l!(
+                            "Each folder gets its own tab, with collapsible subfolders",
+                            "每个文件夹单独建一个标签，子目录可折叠"
+                        ),
                         b.fs.min(15.) - 2.,
                         b.soft,
                         0,
@@ -663,20 +736,20 @@ impl Player {
                             let tag = if expanded {
                                 ""
                             } else if key(&self.media.path).starts_with(&prefix) {
-                                "Current · "
+                                l!("Current · ", "当前 · ")
                             } else if self
                                 .lib
                                 .history
                                 .first()
                                 .is_some_and(|e| key(&e.path).starts_with(&prefix))
                             {
-                                "Last · "
+                                l!("Last · ", "上次 · ")
                             } else {
                                 ""
                             };
                             b.text(
                                 [x + w - 133., y, 124., h],
-                                format!("{tag}{count} video(s)"),
+                                lf!("{tag}{count} video(s)", "{tag}{count} 个视频"),
                                 b.fs - 2.,
                                 b.soft,
                                 1,
@@ -724,7 +797,11 @@ impl Player {
                             let len = if duration >= 3600. { 66. } else { 50. };
                             b.text(
                                 [start, y + 6., space - len, 25.],
-                                format!("{}{}", if last { "Last  " } else { "" }, name(f)),
+                                format!(
+                                    "{}{}",
+                                    if last { l!("Last  ", "上次  ") } else { "" },
+                                    name(f)
+                                ),
                                 b.fs,
                                 color,
                                 -1,
@@ -799,7 +876,7 @@ impl Player {
                                 &format!("menu:{idx}"),
                                 "more",
                                 false,
-                                "More · right-click",
+                                l!("More · right-click", "更多操作 · 右键"),
                             )
                         }
                     }

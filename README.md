@@ -25,11 +25,11 @@ Drop a video or an entire season into the window. Single-click the video to paus
 
 ## English Edition
 
-This is a modified version of [GlassPlayer 1.1.0](https://github.com/Evelynn226/GlassPlayer) by [Evelynn226](https://github.com/Evelynn226), who made the player itself: the glass interface, the playback engine, HDR and frame interpolation. [LEX310Dex](https://github.com/LEX310Dex) translated it and made the changes below in December 2026. It has the same licence, [GPL-3.0](LICENSE).
+This is a modified version of [GlassPlayer 1.1.0](https://github.com/Evelynn226/GlassPlayer) by [Evelynn226](https://github.com/Evelynn226), who made the player itself: the glass interface, the playback engine, HDR and frame interpolation. [LEX310Dex](https://github.com/LEX310Dex) translated it to English and made the changes below in December 2026. It has the same licence, [GPL-3.0](LICENSE).
 
 | | GlassPlayer 1.1.0 | English edition |
 | --- | --- | --- |
-| **Language** | Chinese only | English everywhere: menus, settings, tooltips, dialogs, errors and the File Explorer menu |
+| **Language** | Chinese only | English and Chinese everywhere: menus, settings, tooltips, dialogs, errors and the File Explorer menu. It follows Windows, or your choice |
 | **Pop-out window** | None | Press **P** and the video floats above your other apps |
 | **Opening a video** | A built-in file browser with Back, This PC, Up, System and Browse | One button, then the file window you already know |
 | **File managers that replace the Windows dialog** | The dialog was ended after 6 seconds | Works |
@@ -50,10 +50,14 @@ Press **P**, or the button beside fullscreen. The player becomes a small window 
 
 ![The start screen with a single Open Video button.](docs/images/english/start.webp)
 
+### Two languages
+
+The player speaks the language of Windows: Chinese on a Chinese Windows, English on any other. **Settings → Look → Language** changes it at once, without a restart. In the code both texts stand side by side, as in `l!("Open Video", "打开视频")`, so the compiler does not let one be forgotten.
+
 ### Smaller changes
 
-- Text wraps between words, and columns and tooltips are sized for Latin text.
-- With several subtitle languages in a file, English is chosen before others. It was Chinese.
+- Text wraps between words or Chinese characters, and columns and tooltips have room for both languages.
+- With several subtitle languages in a file, the one of the interface is chosen first.
 - Settings from GlassPlayer 1.1.0 are kept. The toolbar is switched to always visible once, and you can hide it again under **Settings → Look → Top Toolbar**.
 - Two more tests cover the wrapping of text and the size of the pop-out.
 

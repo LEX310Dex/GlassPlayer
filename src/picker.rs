@@ -1,4 +1,4 @@
-use super::{PathBuf, Result, SUB, VIDEO};
+use super::{PathBuf, Result, SUB, VIDEO, i18n};
 
 // The native dialog runs in a short-lived process outside GPUI's message loop.
 pub fn select(path: &str, mode: &str) -> Result<Vec<PathBuf>> {
@@ -7,20 +7,22 @@ pub fn select(path: &str, mode: &str) -> Result<Vec<PathBuf>> {
         picker = picker.set_directory(path)
     }
     let files = match mode {
-        "folder" => picker.set_title("Add Folder").pick_folders(),
+        "folder" => picker
+            .set_title(l!("Add Folder", "添加文件夹"))
+            .pick_folders(),
         "sub" => picker
-            .set_title("Load Subtitles")
-            .add_filter("Subtitles", SUB)
+            .set_title(l!("Load Subtitles", "加载字幕"))
+            .add_filter(l!("Subtitles", "字幕"), SUB)
             .pick_file()
             .map(|s| vec![s]),
         _ => picker
             .set_title(if mode == "append" {
-                "Add Videos"
+                l!("Add Videos", "添加视频")
             } else {
-                "Open Video"
+                l!("Open Video", "打开视频")
             })
-            .add_filter("Videos", VIDEO)
-            .add_filter("All Files", &["*"])
+            .add_filter(l!("Videos", "视频"), VIDEO)
+            .add_filter(l!("All Files", "所有文件"), &["*"])
             .pick_files(),
     };
     Ok(files.unwrap_or_default())
@@ -58,7 +60,7 @@ pub fn start(
     tx: async_channel::Sender<super::Msg>,
 ) -> Result<Pending> {
     let child = Command::new(std::env::current_exe()?)
-        .args(["--native-picker", mode, path])
+        .args(["--native-picker", mode, path, i18n::code()])
         .stdout(Stdio::piped())
         .stdin(Stdio::null())
         .spawn()?;

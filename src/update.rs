@@ -24,7 +24,10 @@ pub fn browse(releases: bool) -> Result<()> {
             1,
         )
     };
-    ensure!(result as isize > 32, "Could not open the browser");
+    ensure!(
+        result as isize > 32,
+        l!("Could not open the browser", "无法打开浏览器")
+    );
     Ok(())
 }
 fn parse(url: &str) -> Result<Option<Version>> {
@@ -34,9 +37,9 @@ fn parse(url: &str) -> Result<Option<Version>> {
     }
     let tag = path
         .strip_prefix("/Evelynn226/GlassPlayer/releases/tag/")
-        .context("Unrecognized release address")?;
+        .context(l!("Unrecognized release address", "无法识别发布地址"))?;
     let v = Version::parse(tag.strip_prefix(['v', 'V']).unwrap_or(tag))?;
-    ensure!(v.pre.is_empty(), "Not a stable release");
+    ensure!(v.pre.is_empty(), l!("Not a stable release", "非正式版"));
     Ok(Some(v))
 }
 fn latest() -> Result<Option<Version>> {
@@ -58,7 +61,10 @@ fn latest() -> Result<Option<Version>> {
         ])
         .creation_flags(0x08000000)
         .output()?;
-    ensure!(out.status.success(), "Could not reach GitHub");
+    ensure!(
+        out.status.success(),
+        l!("Could not reach GitHub", "无法连接 GitHub")
+    );
     parse(std::str::from_utf8(&out.stdout)?.trim())
 }
 pub fn check(proxy: EventLoopProxy<Msg>) {
@@ -66,11 +72,20 @@ pub fn check(proxy: EventLoopProxy<Msg>) {
         let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
         let (text, newer) = match latest() {
             Ok(Some(v)) if v.cmp_precedence(&current).is_gt() => {
-                (format!("New version available: {v}"), true)
+                (lf!("New version available: {v}", "发现新版本 {v}"), true)
             }
-            Ok(Some(_)) => ("You have the latest version".to_owned(), false),
-            Ok(None) => ("No stable release on GitHub yet".to_owned(), false),
-            Err(_) => ("Check failed. Try again later".to_owned(), false),
+            Ok(Some(_)) => (
+                l!("You have the latest version", "已是最新版本").to_owned(),
+                false,
+            ),
+            Ok(None) => (
+                l!("No stable release on GitHub yet", "GitHub 暂无正式发布版").to_owned(),
+                false,
+            ),
+            Err(_) => (
+                l!("Check failed. Try again later", "检查失败，请稍后重试").to_owned(),
+                false,
+            ),
         };
         let _ = proxy.send_event(Msg::Send(
             json!({"event":"update","text":text,"newer":newer}),

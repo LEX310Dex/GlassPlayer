@@ -53,7 +53,7 @@ fn read_tree(root: &Path, progress: &Progress, skipped: &mut usize) -> Result<Ve
     let mut dirs = vec![root.to_owned()];
     let mut out = Vec::new();
     while let Some(dir) = dirs.pop() {
-        anyhow::ensure!(!progress.stopped.load(Relaxed), "Cancelled");
+        anyhow::ensure!(!progress.stopped.load(Relaxed), l!("Cancelled", "已取消"));
         let mut children = Vec::new();
         let mut clips = Vec::new();
         for entry in match fs::read_dir(&dir) {
@@ -63,7 +63,7 @@ fn read_tree(root: &Path, progress: &Progress, skipped: &mut usize) -> Result<Ve
                 continue;
             }
         } {
-            anyhow::ensure!(!progress.stopped.load(Relaxed), "Cancelled");
+            anyhow::ensure!(!progress.stopped.load(Relaxed), l!("Cancelled", "已取消"));
             progress.visited.fetch_add(1, Relaxed);
             let Ok(entry) = entry else {
                 *skipped += 1;
@@ -107,7 +107,7 @@ fn collect_paths(paths: Vec<PathBuf>, append: bool, progress: &Progress) -> Resu
     let mut loose = vec![];
     let mut roots = std::collections::HashSet::new();
     for p in paths {
-        anyhow::ensure!(!progress.stopped.load(Relaxed), "Cancelled");
+        anyhow::ensure!(!progress.stopped.load(Relaxed), l!("Cancelled", "已取消"));
         let path = std::path::absolute(p)?;
         let Some(s) = path.to_str() else {
             result.skipped += 1;
@@ -151,12 +151,12 @@ impl Player {
             .name("playlist-scan".into())
             .spawn(move || {
                 let result = std::panic::catch_unwind(|| collect_paths(paths, append, &progress))
-                    .unwrap_or_else(|_| Err(anyhow::anyhow!("Could not process the file names in this folder")));
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!(l!("Could not process the file names in this folder", "无法处理目录中的文件名"))));
                 let _ = tx.try_send(Msg::Scanned(id, result));
             });
         if task.is_err() {
             self.browser.jobs.remove(&id);
-            self.toast("Could not start the scan. Try again");
+            self.toast(l!("Could not start the scan. Try again", "无法启动扫描，请重试"));
         }
     }
     fn poll_files(&mut self) -> bool {
@@ -166,7 +166,7 @@ impl Player {
         let now = Instant::now();
         f.jobs.retain(|_, j| !j.expired(now));
         if n != f.jobs.len() {
-            self.toast("The folder stopped responding. Scan stopped")
+            self.toast(l!("The folder stopped responding. Scan stopped", "目录长时间无响应，已停止本次扫描"))
         }
         changed
     }

@@ -1,61 +1,75 @@
 use super::*;
 pub fn choices(k: &str, engine: &str) -> Vec<(Value, String)> {
-    let items: &[(&str, &str)] = match k {
+    let items: Vec<(&str, &str)> = match k {
         "interpolator" => {
             if vfg::preferred() == "vfg" {
-                &[
-                    ("vfg", "NVIDIA VFG · Best"),
-                    ("rife", "RIFE · Beta"),
+                vec![
+                    ("vfg", l!("NVIDIA VFG · Best", "NVIDIA VFG · 推荐")),
+                    ("rife", l!("RIFE · Beta", "RIFE · 测试版")),
                     ("mvtools", "CPU · MVTools"),
                 ]
             } else {
-                &[
-                    ("rife", "RIFE · Beta"),
+                vec![
+                    ("rife", l!("RIFE · Beta", "RIFE · 测试版")),
                     ("mvtools", "CPU · MVTools"),
                     ("vfg", "NVIDIA VFG"),
                 ]
             }
         }
-        "startupPanel" => &[("queue", "Playlist"), ("history", "History")],
-        "fixedTop" => &[("false", "Auto-hide"), ("true", "Always Shown")],
-        "externalOpen" => &[("new", "New Window"), ("current", "Current Window")],
-        "hw" => &[
-            ("auto", "Auto · D3D11 First"),
-            ("copy", "D3D11 Copy-Back"),
-            ("no", "Software"),
+        "language" => vec![
+            ("auto", l!("Auto · Windows", "自动 · 跟随 Windows")),
+            ("en", "English"),
+            ("zh", "简体中文"),
         ],
-        "hdr" => &[
-            ("auto", "Match Display"),
-            ("native", "Native HDR Output"),
-            ("sdr", "Tone Map to SDR"),
+        "startupPanel" => vec![
+            ("queue", l!("Playlist", "播放列表")),
+            ("history", l!("History", "播放历史")),
         ],
-        "seekMode" => &[
-            ("auto", "Fast Bar · Exact Keys"),
-            ("fast", "Fast · Keyframes"),
-            ("exact", "Exact · Set Time"),
+        "fixedTop" => vec![
+            ("false", l!("Auto-hide", "悬浮隐藏")),
+            ("true", l!("Always Shown", "固定显示")),
         ],
-        "rifeQuality" | "mvtoolsQuality" => &[
-            ("960", "Performance · 960 px"),
-            ("1280", "Balanced · 1280 px"),
-            ("1920", "High · 1920 px"),
+        "externalOpen" => vec![
+            ("new", l!("New Window", "新窗口")),
+            ("current", l!("Current Window", "当前窗口")),
         ],
-        "fpsLimit" => &[
-            ("-1", "≤ Half Refresh Rate"),
+        "hw" => vec![
+            ("auto", l!("Auto · D3D11 First", "自动 · D3D11 优先")),
+            ("copy", l!("D3D11 Copy-Back", "D3D11 回读")),
+            ("no", l!("Software", "软件解码")),
+        ],
+        "hdr" => vec![
+            ("auto", l!("Match Display", "适配显示器")),
+            ("native", l!("Native HDR Output", "原生 HDR 输出")),
+            ("sdr", l!("Tone Map to SDR", "映射到 SDR")),
+        ],
+        "seekMode" => vec![
+            ("auto", l!("Fast Bar · Exact Keys", "进度条快 · 按键精确")),
+            ("fast", l!("Fast · Keyframes", "快速 · 关键帧")),
+            ("exact", l!("Exact · Set Time", "精确 · 指定时间")),
+        ],
+        "rifeQuality" | "mvtoolsQuality" => vec![
+            ("960", l!("Performance · 960 px", "性能 · 960 px")),
+            ("1280", l!("Balanced · 1280 px", "均衡 · 1280 px")),
+            ("1920", l!("High · 1920 px", "高质量 · 1920 px")),
+        ],
+        "fpsLimit" => vec![
+            ("-1", l!("≤ Half Refresh Rate", "≤ 屏幕刷新率的一半")),
             ("24", "≤ 24 fps"),
             ("30", "≤ 30 fps"),
             ("60", "≤ 60 fps"),
-            ("0", "No Limit"),
+            ("0", l!("No Limit", "不限")),
         ],
-        "resLimit" => &[
+        "resLimit" => vec![
             ("720", "≤ 720p"),
             ("1080", "≤ 1080p"),
             ("1440", "≤ 1440p"),
             ("2160", "≤ 4K"),
-            ("0", "No Limit"),
+            ("0", l!("No Limit", "不限")),
         ],
-        "multiple" => &[
-            ("0", "Auto · Refresh Rate"),
-            ("-1", "Auto · Half Refresh"),
+        "multiple" => vec![
+            ("0", l!("Auto · Refresh Rate", "自动 · 屏幕刷新率")),
+            ("-1", l!("Auto · Half Refresh", "自动 · 半刷新率")),
             ("2", "2×"),
             ("3", "3×"),
             ("4", "4×"),
@@ -64,7 +78,7 @@ pub fn choices(k: &str, engine: &str) -> Vec<(Value, String)> {
             ("7", "7×"),
             ("8", "8×"),
         ],
-        _ => &[],
+        _ => vec![],
     };
     items
         .iter()
@@ -117,13 +131,23 @@ impl Player {
                 let h = font + 9.;
                 let narrow = w - col < 21. * font;
                 for (id, name, first, second) in [
-                    ("vfg", "VFG", "NVIDIA RTX", "40 / 50 series preferred"),
-                    ("rife", "RIFE", "Vulkan GPU", "RTX 20/30, RX, Arc"),
+                    (
+                        "vfg",
+                        "VFG",
+                        "NVIDIA RTX",
+                        l!("40 / 50 series preferred", "40 / 50 系列优先"),
+                    ),
+                    (
+                        "rife",
+                        "RIFE",
+                        l!("Vulkan GPU", "Vulkan 独显"),
+                        l!("RTX 20/30, RX, Arc", "如 RTX 20/30、RX、Arc"),
+                    ),
                     (
                         "mvtools",
                         "MVTools",
-                        "Integrated or busy GPU",
-                        "6+ CPU cores",
+                        l!("Integrated or busy GPU", "核显或显卡繁忙"),
+                        l!("6+ CPU cores", "建议 6 核以上 CPU"),
                     ),
                 ] {
                     let selected = p["interpolator"] == id;
@@ -140,7 +164,7 @@ impl Player {
                     } else if id == "vfg" {
                         " "
                     } else {
-                        ", "
+                        l!(", ", "，")
                     };
                     for line in format!("{first}{separator}{second}").lines() {
                         b.text([x + col, y, w - col, h], line, font, b.soft, -1, false);
@@ -151,8 +175,7 @@ impl Player {
                 return;
             }
             if kind == "note" {
-                let max = (w / ((fs - 1.) * 0.48)) as usize;
-                for line in note_lines(label, max.max(1)) {
+                for line in note_lines(label, w / (fs - 1.)) {
                     b.text([x, y, w, fs + 7.], line, fs - 1., b.soft, -1, false);
                     y += fs + 7.;
                 }
@@ -225,7 +248,7 @@ impl Player {
                     let id = if kind == "choice" { "pick" } else { kind };
                     let active = s.binding == k || s.edit == k;
                     let t = if s.binding == k {
-                        "Press a key…".into()
+                        l!("Press a key…", "请按快捷键…").into()
                     } else if s.edit == k {
                         format!("{}│", s.input)
                     } else if k == "fast" {
@@ -272,9 +295,9 @@ impl Player {
                         [x + 86., y + 4., w - 126., size - 8.],
                         &format!("bind:{key}"),
                         if bind {
-                            "Press a key…"
+                            l!("Press a key…", "按下快捷键…")
                         } else if shortcut.is_empty() {
-                            "Set Shortcut"
+                            l!("Set Shortcut", "设置按键")
                         } else {
                             shortcut
                         },
@@ -285,7 +308,7 @@ impl Player {
                         &format!("delete:{k}"),
                         "close",
                         false,
-                        "Remove speed",
+                        l!("Remove speed", "移除倍速"),
                     );
                 }
                 _ => {}
@@ -296,103 +319,153 @@ impl Player {
         match s.section {
             0 => {
                 rows!(
-                    ("title", "Appearance", ""),
-                    ("choice", "Startup View", "startupPanel"),
-                    ("choice", "Top Toolbar", "fixedTop"),
-                    ("toggle", "Borderless Mode", "borderless"),
+                    ("title", l!("Appearance", "外观"), ""),
+                    (
+                        "choice",
+                        l!("Language · 语言", "语言 · Language"),
+                        "language"
+                    ),
+                    ("choice", l!("Startup View", "启动时显示"), "startupPanel"),
+                    ("choice", l!("Top Toolbar", "顶部工具栏"), "fixedTop"),
+                    ("toggle", l!("Borderless Mode", "无边框模式"), "borderless"),
                     (
                         "note",
-                        "Hides the controls when the pointer leaves the window or rests for 2 seconds.\nMove the mouse to bring them back.",
+                        l!(
+                            "Hides the controls when the pointer leaves the window or rests for 2 seconds.\nMove the mouse to bring them back.",
+                            "移出窗口或静止 2 秒后隐藏工具栏。\n移动鼠标即可唤回。"
+                        ),
                         ""
                     ),
-                    ("toggle", "Dark Mode", "dark"),
-                    ("choice", "Font", "font"),
-                    ("slider", "Text Size", "size"),
-                    ("title", "Glass Effects", ""),
+                    ("toggle", l!("Dark Mode", "深色模式"), "dark"),
+                    ("choice", l!("Font", "界面字体"), "font"),
+                    ("slider", l!("Text Size", "文字大小"), "size"),
+                    ("title", l!("Glass Effects", "玻璃效果"), ""),
                     ("toggle", "rf-glass", "glass"),
-                    ("slider", "Blur", "frost"),
-                    ("slider", "Refraction", "refraction"),
-                    ("slider", "Saturation", "saturation"),
-                    ("slider", "Tint Intensity", "tint"),
-                    ("slider", "Info Card Opacity", "cardTint")
+                    ("slider", l!("Blur", "磨砂度"), "frost"),
+                    ("slider", l!("Refraction", "折射度"), "refraction"),
+                    ("slider", l!("Saturation", "饱和度"), "saturation"),
+                    ("slider", l!("Tint Intensity", "色调浓度"), "tint"),
+                    ("slider", l!("Info Card Opacity", "信息卡浓度"), "cardTint")
                 );
                 draw(
                     "note",
                     match field(&look::status(self.hwnd), "state") {
-                        "running" => "rf-glass · running",
-                        "starting" => "Starting glass effects",
-                        "off" => "Glass effects are off",
-                        _ => "Glass failed to start. Using a solid background",
+                        "running" => l!("rf-glass · running", "rf-glass · 正在渲染"),
+                        "starting" => l!("Starting glass effects", "正在启动玻璃渲染"),
+                        "off" => l!("Glass effects are off", "已关闭玻璃渲染"),
+                        _ => l!(
+                            "Glass failed to start. Using a solid background",
+                            "初始化失败，已切换为纯色"
+                        ),
                     },
                     "",
                 );
             }
             1 => {
                 rows!(
-                    ("title", "Playback & Output", ""),
-                    ("toggle", "Remember Position", "resume"),
-                    ("choice", "Hardware Decoding", "hw"),
+                    ("title", l!("Playback & Output", "播放与输出"), ""),
+                    ("toggle", l!("Remember Position", "记住播放进度"), "resume"),
+                    ("choice", l!("Hardware Decoding", "硬件解码"), "hw"),
                     ("choice", "HDR", "hdr"),
-                    ("title", "Seek", ""),
-                    ("choice", "Seek Mode", "seekMode"),
-                    ("edit", "← Back (s)", "backward"),
-                    ("edit", "→ Forward (s)", "forward"),
-                    ("edit", "Ctrl + ← (s)", "ctrlBackward"),
-                    ("edit", "Ctrl + → (s)", "ctrlForward"),
+                    ("title", l!("Seek", "跳转"), ""),
+                    ("choice", l!("Seek Mode", "定位方式"), "seekMode"),
+                    ("edit", l!("← Back (s)", "← 后退（秒）"), "backward"),
+                    ("edit", l!("→ Forward (s)", "→ 前进（秒）"), "forward"),
+                    ("edit", l!("Ctrl + ← (s)", "Ctrl + ←（秒）"), "ctrlBackward"),
+                    ("edit", l!("Ctrl + → (s)", "Ctrl + →（秒）"), "ctrlForward"),
                     (
                         "note",
-                        "Enter 1 to 600 seconds, then press Enter.\nHold Shift to switch between keyframe and exact seeking.",
+                        l!(
+                            "Enter 1 to 600 seconds, then press Enter.\nHold Shift to switch between keyframe and exact seeking.",
+                            "可输入 1 到 600 秒，回车确认。\n按住 Shift 临时切换关键帧和精确定位。"
+                        ),
                         ""
                     )
                 );
             }
             2 => {
                 rows!(
-                    ("title", "NVIDIA RTX Video", ""),
-                    ("toggle", "Video Super Resolution · VSR", "vsr"),
-                    ("toggle", "RTX Video HDR", "rtx"),
+                    ("title", l!("NVIDIA RTX Video", "NVIDIA RTX 视频增强"), ""),
+                    (
+                        "toggle",
+                        l!("Video Super Resolution · VSR", "视频超分辨率 · VSR"),
+                        "vsr"
+                    ),
+                    ("toggle", l!("RTX Video HDR", "RTX 视频 HDR"), "rtx"),
                     (
                         "note",
-                        "RTX HDR only converts SDR video. VSR upscales to 4K at most and skips video already in 4K.",
+                        l!(
+                            "RTX HDR only converts SDR video. VSR upscales to 4K at most and skips video already in 4K.",
+                            "RTX HDR 仅转换 SDR 片源。VSR 最高放大至 4K，已达 4K 时跳过。"
+                        ),
                         ""
                     ),
-                    ("title", "Frame Interpolation · Which Engine", ""),
+                    (
+                        "title",
+                        l!("Frame Interpolation · Which Engine", "帧生成 · 选用建议"),
+                        ""
+                    ),
                     ("engineGuide", "", ""),
-                    ("choice", "Engine", "interpolator"),
-                    ("toggle", "Generate Intermediate Frames", "vfg"),
+                    ("choice", l!("Engine", "插帧引擎"), "interpolator"),
+                    (
+                        "toggle",
+                        l!("Generate Intermediate Frames", "生成中间帧"),
+                        "vfg"
+                    ),
                     ("note", &self.vfg_state(), "")
                 );
                 if p["interpolator"] == "rife" {
-                    draw("choice", "RIFE Quality", "rifeQuality");
+                    draw("choice", l!("RIFE Quality", "RIFE 画质"), "rifeQuality");
                     draw(
                         "note",
-                        "Quality limits the long edge used to generate frames. Original frames keep their resolution. Use 2× with High.\nRIFE is in beta and needs Vulkan. If playback stutters, lower the quality or turn interpolation off.\nWith RTX HDR on, fixed 3× and 4× cap VSR at 1620p and 1440p.",
+                        l!(
+                            "Quality limits the long edge used to generate frames. Original frames keep their resolution. Use 2× with High.\nRIFE is in beta and needs Vulkan. If playback stutters, lower the quality or turn interpolation off.\nWith RTX HDR on, fixed 3× and 4× cap VSR at 1620p and 1440p.",
+                            "画质限制补帧计算的长边，原帧保持原分辨率。高质量建议搭配 2×。\nRIFE 测试版需 Vulkan。卡顿时请降低画质或关闭插帧。\n同开 RTX HDR 时，固定 3× 和 4× 的 VSR 放大上限分别为 1620p 和 1440p。"
+                        ),
                         "",
                     )
                 } else if p["interpolator"] == "mvtools" {
-                    draw("choice", "CPU Quality", "mvtoolsQuality");
+                    draw("choice", l!("CPU Quality", "CPU 画质"), "mvtoolsQuality");
                     draw(
                         "note",
-                        "Only changes the resolution of generated frames. Original frames keep their quality. Start with Balanced at 2×, and switch to Performance if playback stutters.",
+                        l!(
+                            "Only changes the resolution of generated frames. Original frames keep their quality. Start with Balanced at 2×, and switch to Performance if playback stutters.",
+                            "只调整补帧计算分辨率，原帧保留原画质。建议从均衡 2× 开始，卡顿时切换到性能档。"
+                        ),
                         "",
                     );
                 } else if sys.download.is_some() {
-                    draw("button", "Cancel Download", "cancelDownload")
+                    draw(
+                        "button",
+                        l!("Cancel Download", "取消下载"),
+                        "cancelDownload",
+                    )
                 } else if !sys.installed {
-                    draw("button", "Download Components", "download");
-                    draw("button", "View NVIDIA License Terms", "terms")
+                    draw("button", l!("Download Components", "下载组件"), "download");
+                    draw(
+                        "button",
+                        l!("View NVIDIA License Terms", "查看 NVIDIA 许可说明"),
+                        "terms",
+                    )
                 }
                 rows!(
-                    ("choice", "Frame Rate Limit", "fpsLimit"),
-                    ("choice", "Resolution Limit", "resLimit"),
-                    ("choice", "Target Multiplier", "multiple")
+                    ("choice", l!("Frame Rate Limit", "帧率条件"), "fpsLimit"),
+                    ("choice", l!("Resolution Limit", "分辨率条件"), "resLimit"),
+                    ("choice", l!("Target Multiplier", "目标倍率"), "multiple")
                 );
                 if p["interpolator"] == "vfg" {
                     rows!(
-                        ("toggle", "Adaptive for Faster 4K Playback", "adaptiveVfg"),
+                        (
+                            "toggle",
+                            l!("Adaptive for Faster 4K Playback", "4K 倍速自适应插帧"),
+                            "adaptiveVfg"
+                        ),
                         (
                             "note",
-                            "When 4K video plays faster than 1×, adjusts generated frames to reach about 75 fps and keeps original frames first.",
+                            l!(
+                                "When 4K video plays faster than 1×, adjusts generated frames to reach about 75 fps and keeps original frames first.",
+                                "加速播放 4K 视频时，按约 75 fps 的输出目标调整补帧数量，优先保留原始帧。"
+                            ),
                             ""
                         )
                     );
@@ -403,45 +476,78 @@ impl Player {
             }
             3 => {
                 rows!(
-                    ("title", "Speed Shortcuts", ""),
-                    ("bind", "Slow Down", "down"),
-                    ("bind", "Speed Up", "up"),
-                    ("bind", "Normal Speed", "normal"),
-                    ("bind", "Toggle Speed", "toggle"),
-                    ("choice", "Toggle Target", "fast"),
-                    ("title", "Preset Speeds", "")
+                    ("title", l!("Speed Shortcuts", "倍速快捷键"), ""),
+                    ("bind", l!("Slow Down", "降低倍速"), "down"),
+                    ("bind", l!("Speed Up", "提高倍速"), "up"),
+                    ("bind", l!("Normal Speed", "恢复原速"), "normal"),
+                    ("bind", l!("Toggle Speed", "切换倍速"), "toggle"),
+                    ("choice", l!("Toggle Target", "切换目标"), "fast"),
+                    ("title", l!("Preset Speeds", "固定倍速"), "")
                 );
                 for i in 0..p["presets"].as_array().map_or(0, Vec::len) {
                     draw("preset", "", &i.to_string())
                 }
                 rows!(
-                    ("button", "+  Add Preset Speed", "addRate"),
+                    (
+                        "button",
+                        l!("+  Add Preset Speed", "＋  添加固定倍速"),
+                        "addRate"
+                    ),
                     (
                         "note",
-                        "Enter 0.25 to 4, then press Enter. Click the right button to record a shortcut. Esc cancels, Delete clears it.",
+                        l!(
+                            "Enter 0.25 to 4, then press Enter. Click the right button to record a shortcut. Esc cancels, Delete clears it.",
+                            "输入 0.25 到 4，回车确认。点击右侧录入快捷键，按 Esc 取消，Delete 清除按键。"
+                        ),
                         ""
                     )
                 );
             }
             _ => {
                 rows!(
-                    ("title", "File Explorer", ""),
-                    ("choice", "Open External Videos", "externalOpen"),
-                    ("toggle", "Open in GlassPlayer", "menu"),
-                    ("button", "Register and Set as Default App", "defaults"),
-                    ("toggle", "Video Thumbnails", "thumb"),
+                    ("title", l!("File Explorer", "资源管理器"), ""),
+                    (
+                        "choice",
+                        l!("Open External Videos", "外部视频打开方式"),
+                        "externalOpen"
+                    ),
+                    (
+                        "toggle",
+                        l!("Open in GlassPlayer", "在 GlassPlayer 中打开"),
+                        "menu"
+                    ),
+                    (
+                        "button",
+                        l!("Register and Set as Default App", "注册并设置默认应用"),
+                        "defaults"
+                    ),
+                    ("toggle", l!("Video Thumbnails", "视频缩略图"), "thumb"),
                     (
                         "note",
-                        "You choose the default player in Windows Settings.",
+                        l!(
+                            "You choose the default player in Windows Settings.",
+                            "默认播放器由你在 Windows 设置中选择。"
+                        ),
                         ""
                     ),
-                    ("button", "Remove Windows Integration", "unregister"),
+                    (
+                        "button",
+                        l!("Remove Windows Integration", "撤销系统集成"),
+                        "unregister"
+                    ),
                     ("title", "GlassPlayer  1.1.0", ""),
-                    ("toggle", "Check for Updates at Startup", "autoUpdate"),
+                    (
+                        "toggle",
+                        l!("Check for Updates at Startup", "启动时自动检查更新"),
+                        "autoUpdate"
+                    ),
                     (
                         "note",
                         if sys.status.is_empty() {
-                            "Checks GitHub for the latest stable release"
+                            l!(
+                                "Checks GitHub for the latest stable release",
+                                "检查 GitHub 上的最新正式版"
+                            )
                         } else {
                             &sys.status
                         },
@@ -450,15 +556,19 @@ impl Player {
                     (
                         "button",
                         if sys.checking {
-                            "Checking…"
+                            l!("Checking…", "检查中…")
                         } else {
-                            "Check for Updates"
+                            l!("Check for Updates", "检查更新")
                         },
                         "update"
                     ),
-                    ("button", "Project Page", "home"),
-                    ("button", "Releases", "releases"),
-                    ("button", "Reset Player Settings", "reset")
+                    ("button", l!("Project Page", "项目主页"), "home"),
+                    ("button", l!("Releases", "发布页"), "releases"),
+                    (
+                        "button",
+                        l!("Reset Player Settings", "重置播放器设置"),
+                        "reset"
+                    )
                 );
             }
         }
@@ -466,39 +576,66 @@ impl Player {
     }
 }
 
-// Break between words. Only a word longer than a line is cut.
-fn note_lines(label: &str, limit: usize) -> Vec<String> {
+/// How wide a character is, in font sizes. Chinese ones are square.
+fn em(c: char) -> f32 {
+    if (c as u32) < 0x2e80 { 0.48 } else { 1. }
+}
+/// Lines of at most this many font sizes. They break between words and between Chinese characters,
+/// but not before a mark that belongs to the character in front of it.
+fn note_lines(label: &str, limit: f32) -> Vec<String> {
     let mut lines = vec![];
     for part in label.lines() {
+        let mut pieces: Vec<String> = vec![];
+        let mut joined = false;
+        for c in part.chars() {
+            let wide = (c as u32) >= 0x2e80;
+            let follows = "。，、！）".contains(c) || joined && !wide && c != ' ';
+            match pieces.last_mut() {
+                Some(piece) if follows => piece.push(c),
+                _ => pieces.push(c.into()),
+            }
+            joined = !wide && c != ' ';
+        }
+        let width = |s: &str| s.chars().map(em).sum::<f32>();
         let mut line = String::new();
-        for word in part.split_whitespace() {
-            let mut word: Vec<char> = word.chars().collect();
-            let used = line.chars().count();
-            if used > 0 && used + 1 + word.len() > limit {
+        for piece in pieces {
+            if !line.is_empty() && width(&line) + width(&piece) > limit {
                 lines.push(std::mem::take(&mut line))
             }
-            while word.len() > limit {
-                lines.push(word.drain(..limit).collect())
+            // A word longer than a line is cut.
+            for c in piece.chars() {
+                if !line.is_empty() && width(&line) + em(c) > limit && !"。，、！） ".contains(c)
+                {
+                    lines.push(std::mem::take(&mut line))
+                }
+                line.push(c)
             }
-            if !line.is_empty() {
-                line.push(' ')
-            }
-            line.extend(word)
         }
-        if !line.is_empty() {
-            lines.push(line)
-        }
+        lines.push(line)
     }
     lines
+        .into_iter()
+        .map(|l| l.trim().to_owned())
+        .filter(|l| !l.is_empty())
+        .collect()
 }
 
 #[test]
 fn notes_wrap_between_words() {
     assert_eq!(
-        note_lines("one two three\nfour", 7),
+        note_lines("one two three\nfour", 7.5 * 0.48),
         ["one two", "three", "four"]
     );
-    assert_eq!(note_lines("abcdefgh ij", 4), ["abcd", "efgh", "ij"]);
+    assert_eq!(
+        note_lines("abcdefgh ij", 4.2 * 0.48),
+        ["abcd", "efgh", "ij"]
+    );
+    // A full stop stays with its sentence, and a name in one piece.
+    assert_eq!(note_lines("移动鼠标。即可", 5.), ["移动鼠标。", "即可"]);
+    assert_eq!(
+        note_lines("需要 Vulkan 支持", 5.),
+        ["需要", "Vulkan 支", "持"]
+    );
 }
 #[test]
 fn quality_choices_and_legacy_default() {

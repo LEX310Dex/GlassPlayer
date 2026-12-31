@@ -30,6 +30,8 @@ pub mod event_loop {
         }
     }
 }
+#[macro_use]
+mod i18n;
 mod backdrop;
 #[allow(dead_code)]
 mod look;
@@ -165,11 +167,13 @@ struct Player {
     ticket: u64,
 }
 fn main() {
+    i18n::set("auto");
     if env::args_os()
         .nth(1)
         .is_some_and(|a| a == "--native-picker")
     {
         if let (Some(mode), Some(path)) = (env::args_os().nth(2), env::args_os().nth(3)) {
+            i18n::set(&env::args().nth(4).unwrap_or_default());
             let result = picker::select(&path.to_string_lossy(), &mode.to_string_lossy())
                 .map_err(|e| e.to_string());
             let _ = serde_json::to_writer(std::io::stdout().lock(), &result);
@@ -191,7 +195,14 @@ fn main() {
 }
 fn run(dir: PathBuf) -> Result<()> {
     match env::args_os().nth(1).as_deref().and_then(|a| a.to_str()) {
-        Some("--register-player") => return shell::install(&dir),
+        Some("--register-player") => {
+            let saved = env::var_os("LOCALAPPDATA")
+                .and_then(|d| fs::read(Path::new(&d).join("GlassPlayer/settings.json")).ok())
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                .unwrap_or_default();
+            i18n::set(field(&saved["session"]["prefs"], "language"));
+            return shell::install(&dir);
+        }
         Some("--uninstall-components") => {
             shell::unregister_owned(&dir)?;
             vfg::uninstall(&dir);
@@ -238,6 +249,7 @@ fn run(dir: PathBuf) -> Result<()> {
         return Ok(());
     };
     let mut lib = Library::new(file, state, !lock.secondary);
+    i18n::set(field(&lib.prefs, "language"));
     let installed = vfg::installed(&dir);
     if lib.state["session"]["prefs"]["interpolator"].is_null()
         && lib.prefs["vfg"] == true
@@ -313,7 +325,12 @@ fn run(dir: PathBuf) -> Result<()> {
                     std::ptr::null(),
                 ) as isize
             };
-            assert_ne!(video, 0, "Could not create the video window");
+            assert_ne!(
+                video,
+                0,
+                "{}",
+                l!("Could not create the video window", "无法创建视频子窗口")
+            );
 
             rf_glass::set_opening(hwnd, true);
             look::look(hwnd, &lib.prefs, w.is_maximized());

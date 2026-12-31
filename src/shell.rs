@@ -19,7 +19,10 @@ pub fn register(dir: &Path, on: bool) -> Result<()> {
     let root = RegKey::predef(HKEY_CURRENT_USER);
     let dll = dir.join("GlassThumb.dll");
     if on {
-        ensure!(dll.is_file(), "GlassThumb.dll is missing");
+        ensure!(
+            dll.is_file(),
+            l!("GlassThumb.dll is missing", "缺少 GlassThumb.dll")
+        );
         let server = root
             .create_subkey(format!(r"{}\InprocServer32", class()))?
             .0;
@@ -116,7 +119,10 @@ pub fn default_apps() -> Result<()> {
     };
     ensure!(
         rc as isize > 32,
-        "Open Windows Settings → Apps → Default apps"
+        l!(
+            "Open Windows Settings → Apps → Default apps",
+            "请打开 Windows 设置 → 应用 → 默认应用"
+        )
     );
     Ok(())
 }
@@ -154,21 +160,25 @@ fn associations(root: &RegKey, dir: &Path, menu: Option<bool>) -> Result<()> {
         root.create_subkey(CAP)?
             .0
             .set_value("GlassPlayerMenu", &u32::from(show))?;
-        set(PROG, "", "GlassPlayer Video")?;
+        set(PROG, "", l!("GlassPlayer Video", "GlassPlayer 视频"))?;
         set(&format!(r"{PROG}\DefaultIcon"), "", &icon)?;
         for k in [PROG, APP] {
             set(&format!(r"{k}\shell\open\command"), "", &cmd)?;
         }
         set(APP, "FriendlyAppName", "GlassPlayer")?;
         set(CAP, "ApplicationName", "GlassPlayer")?;
-        set(CAP, "ApplicationDescription", "Local video player")?;
+        set(
+            CAP,
+            "ApplicationDescription",
+            l!("Local video player", "本地视频播放器"),
+        )?;
         set(CAP, "ApplicationIcon", &icon)?;
         set(APPS, "GlassPlayer", CAP)?;
     }
     for ext in crate::VIDEO {
         let key = verb(ext);
         if menu == Some(true) {
-            set(&key, "", "Open in GlassPlayer")?;
+            set(&key, "", l!("Open in GlassPlayer", "在 GlassPlayer 中打开"))?;
             set(&key, "Icon", &icon)?;
             set(&format!(r"{key}\command"), "", &cmd)?;
         } else if owns(root, &format!(r"{key}\command"), dir) {

@@ -105,7 +105,7 @@ pub struct Ui {
     pub hits: Vec<Hit>,
     pub drag: Option<Hit>,
     pub seek: Option<f64>,
-    pub confirm: Option<(String, &'static [&'static str])>,
+    pub confirm: Option<(String, Vec<&'static str>)>,
     pub popup: Option<Popup>,
     pub context: String,
     pub binding: String,
@@ -661,16 +661,16 @@ impl Player {
             );
             b.text(
                 [cx - 26., cy + 30., 98., 43.],
-                "Open Video",
+                l!("Open Video", "打开视频"),
                 b.fs + 1.,
                 0x08291f,
                 0,
                 true,
             );
-            b.zone(btn, "open", "Open Video  Ctrl+O");
+            b.zone(btn, "open", l!("Open Video  Ctrl+O", "打开视频  Ctrl+O"));
             b.text(
                 [cx - 130., cy + 82., 260., 28.],
-                "or drop videos and folders here",
+                l!("or drop videos and folders here", "或拖入视频和文件夹"),
                 b.fs - 1.,
                 b.soft,
                 0,
@@ -711,7 +711,7 @@ impl Player {
                 "volume"
             },
             false,
-            "Mute  M",
+            l!("Mute  M", "静音  M"),
         );
         let vw = if w < 880. { 52. } else { 92. };
         b.slider(
@@ -759,11 +759,11 @@ impl Player {
                 -2,
                 "mode",
                 ["order", "loop", "one", "shuffle"][mode],
-                MODES[mode],
+                mode_name(mode),
             ),
-            (-1, "prev", "prev", "Previous  PageUp"),
-            (1, "next", "next", "Next  PageDown"),
-            (2, "stop", "stop", "Stop  S"),
+            (-1, "prev", "prev", l!("Previous  PageUp", "上一个  PageUp")),
+            (1, "next", "next", l!("Next  PageDown", "下一个  PageDown")),
+            (2, "stop", "stop", l!("Stop  S", "停止  S")),
         ] {
             let x = center + gap * i as f32;
             b.tool(
@@ -789,7 +789,7 @@ impl Player {
         b.zone(
             [center - r, y - r, 2. * r, 2. * r],
             "play",
-            "Play / Pause  Space",
+            l!("Play / Pause  Space", "播放 / 暂停  空格"),
         );
         let step = if w < 860. { 34. } else { 42. };
         for (i, id, icon, tip) in [
@@ -797,13 +797,18 @@ impl Player {
                 0,
                 "full",
                 if s.full { "exit" } else { "full" },
-                "Fullscreen  F",
+                l!("Fullscreen  F", "全屏  F"),
             ),
-            (5, "info", "info", "Video Info  I"),
-            (1, "pop", "newWindow", "Pop Out  P"),
-            (2, "queue", "list", "Playlist  L"),
-            (3, "history", "history", "History  H"),
-            (4, "tracks", "cc", "Audio & Subtitles  T"),
+            (5, "info", "info", l!("Video Info  I", "视频信息  I")),
+            (1, "pop", "newWindow", l!("Pop Out  P", "小窗播放  P")),
+            (2, "queue", "list", l!("Playlist  L", "播放列表  L")),
+            (3, "history", "history", l!("History  H", "播放历史  H")),
+            (
+                4,
+                "tracks",
+                "cc",
+                l!("Audio & Subtitles  T", "音轨和字幕  T"),
+            ),
         ] {
             b.tool(
                 [w - 52. - i as f32 * step, y - 17., 34., 34.],
@@ -840,14 +845,19 @@ impl Player {
         b.zone([0., h - 32., w, 32.], "block", "");
         let muted = m.tick["mute"] == "yes" || num(&self.lib.prefs, "volume") == 0.;
         for (x, id, icon, tip) in [
-            (5., "pop", "restore", "Back to Player  Esc"),
+            (
+                5.,
+                "pop",
+                "restore",
+                l!("Back to Player  Esc", "返回播放器  Esc"),
+            ),
             (
                 39.,
                 "mute",
                 if muted { "mute" } else { "volume" },
-                "Mute  M",
+                l!("Mute  M", "静音  M"),
             ),
-            (w - 37., "quit", "close", "Close"),
+            (w - 37., "quit", "close", l!("Close", "关闭")),
         ] {
             b.tool([x, 3., 32., 32.], id, icon, false, tip)
         }
@@ -915,16 +925,16 @@ impl Player {
         );
         // Window buttons sit in the corner, as in any other window.
         let (max, icon, tip) = if s.full {
-            ("full", "exit", "Exit Fullscreen  Esc")
+            ("full", "exit", l!("Exit Fullscreen  Esc", "退出全屏  Esc"))
         } else if s.max {
-            ("max", "restore", "Restore")
+            ("max", "restore", l!("Restore", "还原"))
         } else {
-            ("max", "max", "Maximize")
+            ("max", "max", l!("Maximize", "最大化"))
         };
         for (i, id, icon, tip) in [
-            (1, "quit", "close", "Close"),
+            (1, "quit", "close", l!("Close", "关闭")),
             (2, max, icon, tip),
-            (3, "min", "min", "Minimize"),
+            (3, "min", "min", l!("Minimize", "最小化")),
         ] {
             b.tool(
                 [s.w - i as f32 * CAPTION, 0., CAPTION, 48.],
@@ -942,13 +952,13 @@ impl Player {
         b.icon([r[0] + 11., 15., 18., 18.], "sliders", on);
         b.text(
             [r[0] + 36., 8., 66., 32.],
-            "Settings",
+            l!("Settings", "设置"),
             13.,
             if on { b.accent } else { b.fg },
             -1,
             true,
         );
-        b.zone(r, "settings", "Settings  Ctrl+,");
+        b.zone(r, "settings", l!("Settings  Ctrl+,", "设置  Ctrl+,"));
         if self.sys.newer {
             b.bg([r[0] + 95., 11., 6., 6.], alpha(b.accent, 255), 3.)
         }
@@ -958,9 +968,9 @@ impl Player {
                 "theme",
                 if b.dark { "sun" } else { "moon" },
                 false,
-                "Switch Theme",
+                l!("Switch Theme", "切换主题"),
             ),
-            (2, "pin", "pin", s.pin, "Always on Top"),
+            (2, "pin", "pin", s.pin, l!("Always on Top", "窗口置顶")),
         ] {
             b.tool(
                 [r[0] - 2. - i as f32 * 38., 7., 34., 34.],
@@ -973,7 +983,14 @@ impl Player {
     }
 }
 const CAPTION: f32 = 46.;
-pub const MODES: [&str; 4] = ["Play in Order", "Repeat Playlist", "Repeat One", "Shuffle"];
+pub fn mode_name(mode: usize) -> &'static str {
+    match mode {
+        0 => l!("Play in Order", "顺序播放"),
+        1 => l!("Repeat Playlist", "列表循环"),
+        2 => l!("Repeat One", "单个循环"),
+        _ => l!("Shuffle", "随机播放"),
+    }
+}
 
 impl Player {
     fn floating(&self, b: &mut Paint) {
@@ -1003,16 +1020,16 @@ impl Player {
             b.btn(
                 [x + w - 224., y + h - 51., 92., 32.],
                 "confirmNo",
-                "Cancel",
+                l!("Cancel", "取消"),
                 false,
             );
             b.btn(
                 [x + w - 124., y + h - 51., 106., 32.],
                 "confirmYes",
                 if id == "download" {
-                    "Agree & Enable"
+                    l!("Agree & Enable", "同意并启用")
                 } else {
-                    "OK"
+                    l!("OK", "确定")
                 },
                 true,
             )
