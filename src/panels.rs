@@ -383,12 +383,6 @@ impl Player {
             "settings" => "Settings",
             "history" => "History",
             "tracks" => "Audio & Subtitles",
-            "folder" => match self.browser.mode.as_str() {
-                "folder" => "Add Folder",
-                "append" => "Add Videos",
-                "sub" => "Load Subtitles",
-                _ => "Open Video",
-            },
             _ => "Playlist",
         };
         b.text(
@@ -446,68 +440,55 @@ impl Player {
             let overflow = if n > 3 { 35. } else { 0. };
             let gap = ((rw - overflow) / (n.min(3) as f32)).min(146.);
             let start = (self.lib.sel + 1).saturating_sub(3);
-            for (i, t) in self.lib.tabs.iter().enumerate().skip(start).take(3) {
-                let selected = i == self.lib.sel;
-                let tx = l + (i - start) as f32 * gap;
-                let close = if selected && root { 26. } else { 0. };
-                b.btn(
-                    [tx, top, gap - 4. - close, 32.],
-                    &format!("tab:{i}"),
-                    if i == 0 { "Quick List" } else { name(&t.root) },
-                    selected,
-                );
-                if close > 0. {
-                    b.tool(
-                        [tx + gap - 30., top + 3., 26., 26.],
-                        "clear",
-                        "close",
-                        false,
-                        "Remove this folder list",
-                    )
-                }
-            }
-            if n > 3 {
-                b.tool(
-                    [l + rw - 32., top, 32., 32.],
-                    "allTabs",
-                    "more",
-                    false,
-                    "All lists",
-                )
-            }
-            top += 40.;
-            let tree = self.lib.rows.iter().any(|r| matches!(r, Row::Folder(..)));
-            let last = if tree {
-                if tab.expanded.is_empty() {
-                    "Expand All"
-                } else {
-                    "Collapse All"
-                }
-            } else if !root && !tab.items.is_empty() {
-                "Clear"
-            } else {
-                ""
-            };
-            let gap = rw / if last.is_empty() { 3. } else { 4. };
-            for (i, (id, t)) in [
-                ("append", "Add Videos"),
-                ("folder", "Add Folder"),
-                ("toggle:thumbnails", "Thumbnails"),
-                (if tree { "expand" } else { "clear" }, last),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                if !t.is_empty() {
+            // One list needs no tabs.
+            if n > 1 {
+                for (i, t) in self.lib.tabs.iter().enumerate().skip(start).take(3) {
+                    let selected = i == self.lib.sel;
+                    let tx = l + (i - start) as f32 * gap;
+                    let close = if selected && root { 26. } else { 0. };
                     b.btn(
-                        [l + gap * i as f32, top, gap - 3., 29.],
-                        id,
-                        t,
-                        i == 2 && self.lib.prefs["thumbnails"] == true,
+                        [tx, top, gap - 4. - close, 32.],
+                        &format!("tab:{i}"),
+                        if i == 0 { "Quick List" } else { name(&t.root) },
+                        selected,
+                    );
+                    if close > 0. {
+                        b.tool(
+                            [tx + gap - 30., top + 3., 26., 26.],
+                            "clear",
+                            "close",
+                            false,
+                            "Remove this folder list",
+                        )
+                    }
+                }
+                if n > 3 {
+                    b.tool(
+                        [l + rw - 32., top, 32., 32.],
+                        "allTabs",
+                        "more",
+                        false,
+                        "All lists",
                     )
                 }
+                top += 40.;
             }
-            top += 39.;
+            let half = (rw - 38.) / 2.;
+            b.btn([l, top, half - 3., 32.], "append", "+  Add Videos", false);
+            b.btn(
+                [l + half, top, half - 3., 32.],
+                "folder",
+                "+  Add Folder",
+                false,
+            );
+            b.tool(
+                [l + rw - 34., top, 32., 32.],
+                "listMenu",
+                "more",
+                false,
+                "List options",
+            );
+            top += 42.;
             if !self.browser.jobs.is_empty() {
                 let total: usize = self
                     .browser
@@ -526,80 +507,6 @@ impl Player {
                 b.btn([l + rw - 62., top, 62., 28.], "cancelScan", "Cancel", false);
                 top += 34.;
             }
-        } else if panel == "folder" {
-            let f = &self.browser;
-            for (i, (id, t)) in [
-                ("return", "Back"),
-                ("drives", "This PC"),
-                ("parent", "Up"),
-                (
-                    "choose",
-                    if f.picker.is_some() {
-                        "Cancel"
-                    } else {
-                        "System…"
-                    },
-                ),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                b.btn(
-                    [l + i as f32 * rw / 4., top, rw / 4. - 3., 29.],
-                    id,
-                    t,
-                    false,
-                )
-            }
-            top += 35.;
-            let path = field(&f.dir, "path");
-            b.btn(
-                [l, top, rw - 64., 29.],
-                "edit:path",
-                if s.edit == "path" {
-                    format!("{}│", s.input)
-                } else if path.is_empty() {
-                    "Paste a path, press Enter".into()
-                } else {
-                    path.to_string()
-                },
-                s.edit == "path",
-            );
-            b.btn([l + rw - 60., top, 60., 29.], "browse", "Browse", false);
-            top += 34.;
-            if f.selected.is_empty() && f.note.is_empty() && f.mode == "folder" && !path.is_empty()
-            {
-                b.btn(
-                    [l, top, rw, 28.],
-                    "addFolder",
-                    "+  Add This Folder (with subfolders)",
-                    true,
-                )
-            } else if !f.selected.is_empty() {
-                b.btn(
-                    [l, top, rw, 28.],
-                    "chosen",
-                    format!("Add Selected ({})", f.selected.len()),
-                    true,
-                )
-            } else {
-                b.text(
-                    [l, top, rw, 28.],
-                    if !f.note.is_empty() {
-                        f.note.clone()
-                    } else {
-                        format!(
-                            "Choose a file or folder   ·   {} items",
-                            num(&f.dir, "count")
-                        )
-                    },
-                    b.fs - 1.,
-                    b.soft,
-                    -1,
-                    false,
-                )
-            }
-            top += 33.;
         }
         let height = (y + h - 12. - top).max(1.);
         let mut pos = top - s.scroll;
@@ -644,69 +551,6 @@ impl Player {
                     true,
                 );
                 pos += 50.;
-            }
-            "folder" => {
-                for k in ["videos", "items"] {
-                    let dir = k == "items";
-                    if !dir && self.browser.mode == "folder" {
-                        continue;
-                    }
-                    for (i, v) in self.browser.dir[k]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .enumerate()
-                    {
-                        let f = v.as_str().unwrap_or("");
-                        let r = [l, pos, rw, 36.];
-                        pos += 37.;
-                        if pos < top || r[1] > top + height {
-                            continue;
-                        }
-                        let id = format!("{k}:{i}");
-                        if b.hot == id {
-                            b.bg(r, b.hover, 7.)
-                        }
-                        let offset = if (!dir && self.browser.mode != "sub")
-                            || (dir
-                                && self.browser.mode == "folder"
-                                && !field(&self.browser.dir, "path").is_empty())
-                        {
-                            32.
-                        } else {
-                            0.
-                        };
-                        if offset > 0. {
-                            let selected = self.browser.selected.iter().any(|s| s == f);
-                            b.btn(
-                                [l + 2., r[1] + 6., 24., 24.],
-                                &format!("check:{i}"),
-                                if selected { "✓" } else { "" },
-                                selected,
-                            )
-                        }
-                        b.icon(
-                            [l + offset + 5., r[1] + 9., 18., 18.],
-                            if dir {
-                                "folder"
-                            } else if self.browser.mode == "sub" {
-                                "cc"
-                            } else {
-                                "play"
-                            },
-                            dir,
-                        );
-                        b.text(
-                            [l + offset + 32., r[1], rw - 34. - offset, 36.],
-                            name(f),
-                            b.fs - 1.,
-                            b.fg,
-                            -1,
-                            false,
-                        );
-                        b.zone([l + offset, r[1], rw - offset, 36.], &id, f);
-                    }
-                }
             }
             "history" => {
                 if self.lib.history.is_empty() {

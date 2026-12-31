@@ -264,7 +264,7 @@ impl Player {
             self.ui.scroll = 0.;
             if group || append {
                 self.panel("queue")
-            } else if matches!(self.ui.panel.as_str(), "history" | "folder") {
+            } else if self.ui.panel == "history" {
                 self.panel("")
             }
             if !append || self.media.path.is_empty() {
@@ -498,32 +498,9 @@ impl Player {
                 if self.log.is_some() {
                     self.log(json!({"event":"picker","error":files.as_ref().err().map(|e|format!("{e:#}"))}))
                 }
-                if self.ui.panel == "folder" {
-                    match files {
-                        Ok(files) => self.picked(files),
-                        Err(e) => self.toast(format!("System picker failed · {e}")),
-                    }
-                }
-            }
-            Msg::Browsed(id, data) => {
-                if self.ui.panel != "folder" || self.browser.request != id {
-                    return;
-                }
-                self.browser.reading = None;
-                self.browser.note.clear();
-                match data {
-                    Ok(data) if data.is_string() => {
-                        self.picked(vec![data.as_str().unwrap().into()])
-                    }
-                    Ok(data) => {
-                        self.browser.dir = data;
-                        self.browser.selected.clear();
-                        self.ui.scroll = 0.;
-                    }
-                    Err(e) => self.browser.note = format!("Could not read · {e}"),
-                }
-                if self.log.is_some() {
-                    self.log(json!({"event":"directories","error":self.browser.note,"count":self.browser.dir["count"]}))
+                match files {
+                    Ok(files) => self.picked(files),
+                    Err(e) => self.toast(format!("The file window failed · {e}")),
                 }
             }
             Msg::Backdrop(samples) => {

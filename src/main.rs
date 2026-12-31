@@ -68,7 +68,6 @@ type Pic = Arc<RenderImage>;
 enum Msg {
     Scanned(u64, Result<Import>),
     Chosen(u64, Result<Vec<PathBuf>>),
-    Browsed(u64, Result<Value>),
     Send(Value),
     Open(Vec<PathBuf>),
     Backdrop(backdrop::Samples),
@@ -118,13 +117,8 @@ struct Media {
 struct Browser {
     serial: u64,
     jobs: HashMap<u64, ScanJob>,
-    reading: Option<Instant>,
     picker: Option<picker::Pending>,
     mode: String,
-    dir: Value,
-    request: u64,
-    selected: Vec<String>,
-    note: String,
 }
 #[derive(Default)]
 struct System {
@@ -410,7 +404,12 @@ fn run(dir: PathBuf) -> Result<()> {
                 me.send(json!({"op":"volume","value":me.lib.prefs["volume"]}));
                 me.send(json!({"op":"speed","value":me.lib.prefs["speed"]}));
                 if paths.is_empty() {
-                    me.ui.panel = field(&me.lib.prefs, "startupPanel").into()
+                    // With nothing to list, the start screen has one thing to do.
+                    let queue = me.lib.tabs.iter().any(|t| !t.items.is_empty());
+                    let view = field(&me.lib.prefs, "startupPanel");
+                    if queue || view != "queue" {
+                        me.ui.panel = view.into()
+                    }
                 } else {
                     me.scan(paths, false)
                 }

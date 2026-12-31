@@ -130,44 +130,6 @@ fn collect_paths(paths: Vec<PathBuf>, append: bool, progress: &Progress) -> Resu
     }
     Ok(result)
 }
-fn directories(path: &str, mode: &str) -> Result<Value> {
-    if path.is_empty() {
-        let mask = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
-        let drives: Vec<_> = (0..26)
-            .filter(|i| mask & (1 << i) != 0)
-            .map(|i| format!("{}:\\", (b'A' + i) as char))
-            .collect();
-        return Ok(json!({"items":drives,"path":"","parent":""}));
-    }
-    let path = Path::new(path);
-    anyhow::ensure!(path.is_absolute(), "Enter a full folder path");
-    let mut items = Vec::new();
-    let mut videos = vec![];
-    for entry in fs::read_dir(path)?.flatten() {
-        let Ok(ty) = entry.file_type() else { continue };
-        if ty.is_dir() {
-            items.push(entry.path())
-        } else if mode != "folder"
-            && ty.is_file()
-            && matches_ext(&entry.path(), if mode == "sub" { SUB } else { VIDEO })
-        {
-            videos.push(entry.path())
-        }
-    }
-    sort_names(&mut items);
-    sort_names(&mut videos);
-    // NTFS can contain unpaired UTF-16 surrogates. Never panic serializing a directory listing.
-    let strings = |v: Vec<PathBuf>| {
-        v.into_iter()
-            .filter_map(|p| p.into_os_string().into_string().ok())
-            .collect::<Vec<_>>()
-    };
-    let videos = strings(videos);
-    let items = strings(items);
-    Ok(
-        json!({"count":items.len()+videos.len(),"items":items,"path":path,"parent":path.parent().unwrap_or(Path::new("")),"videos":videos}),
-    )
-}
 impl Player {
     fn scan(&mut self, paths: Vec<PathBuf>, append: bool) {
         if paths.is_empty() {
@@ -199,23 +161,10 @@ impl Player {
     }
     fn poll_files(&mut self) -> bool {
         let f = &mut self.browser;
-        let mut changed = !f.jobs.is_empty();
-        if f.reading
-            .is_some_and(|t| t.elapsed() > Duration::from_secs(10))
-        {
-            f.request += 1;
-            f.reading = None;
-            f.note = "Timed out. Try again or pick another folder".into();
-            changed = true;
-        }
+        let changed = !f.jobs.is_empty();
         let n = f.jobs.len();
         let now = Instant::now();
         f.jobs.retain(|_, j| !j.expired(now));
-        if f.picker.as_mut().is_some_and(picker::Pending::stalled) {
-            f.picker = None;
-            self.toast("The system picker is not responding. Use the list or paste a path");
-            return true;
-        }
         if n != f.jobs.len() {
             self.toast("The folder stopped responding. Scan stopped")
         }
@@ -247,9 +196,6 @@ mod folder_tests {
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(p, []).unwrap();
         }
-        let list = directories(dir.to_str().unwrap(), "folder").unwrap();
-        assert_eq!(list["count"], 2);
-        assert_eq!(list["videos"], json!([]));
         let job = Progress::default();
         let import = collect_paths(
             vec![

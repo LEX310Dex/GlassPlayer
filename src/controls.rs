@@ -95,11 +95,6 @@ fn confirmation(op: &str) -> Option<&'static [&'static str]> {
 }
 impl Player {
     pub fn panel(&mut self, p: &str) {
-        if self.ui.panel == "folder" && p != "folder" {
-            self.browser.request += 1;
-            self.browser.reading = None;
-            self.browser.picker = None;
-        }
         self.ui.panel = p.into();
         self.ui.input.clear();
         self.ui.scroll = 0.;
@@ -214,28 +209,6 @@ impl Player {
         }
         self.save(k)
     }
-    fn browse(&mut self, path: String) {
-        self.browser.picker = None;
-        self.browser.request += 1;
-        self.browser.reading = Some(Instant::now());
-        self.browser.note = "Loading…".into();
-        self.browser.selected.clear();
-        let req = self.browser.request;
-        let mode = self.browser.mode.clone();
-        let tx = self.push.clone();
-        thread::spawn(move || {
-            let path = path.trim().trim_matches('"');
-            let result = std::panic::catch_unwind(|| {
-                if mode != "folder" && Path::new(path).is_file() {
-                    Ok(Value::String(path.into()))
-                } else {
-                    directories(path, &mode)
-                }
-            })
-            .unwrap_or_else(|_| Err(anyhow::anyhow!("Could not read the folder")));
-            let _ = tx.try_send(Msg::Browsed(req, result));
-        });
-    }
     pub fn picked(&mut self, files: Vec<PathBuf>) {
         if files.is_empty() {
             return;
@@ -248,16 +221,30 @@ impl Player {
         });
         self.scan(files, matches!(mode.as_str(), "append" | "folder"))
     }
-    fn choose(&mut self) {
-        if self.browser.picker.take().is_some() {
+    /// The file window of Windows, in the folder of the video that was played last.
+    fn choose(&mut self, mode: &str) {
+        if self
+            .browser
+            .picker
+            .as_ref()
+            .is_some_and(picker::Pending::fresh)
+        {
             return;
         }
+        let path = if self.media.path.is_empty() {
+            self.lib.history.first().map_or("", |e| e.path.as_str())
+        } else {
+            &self.media.path
+        };
+        let dir = Path::new(path)
+            .parent()
+            .filter(|p| p.is_dir())
+            .map_or(String::new(), |p| p.to_string_lossy().into_owned());
         self.browser.serial += 1;
-        let id = self.browser.serial;
-        let path = field(&self.browser.dir, "path");
-        match picker::start(id, path, &self.browser.mode, self.push.clone()) {
+        self.browser.mode = mode.into();
+        match picker::start(self.browser.serial, &dir, mode, self.push.clone()) {
             Ok(job) => self.browser.picker = Some(job),
-            Err(e) => self.toast(format!("Could not open the system picker · {e}")),
+            Err(e) => self.toast(format!("Could not open the file window · {e}")),
         }
     }
     fn popup(&mut self, list: Vec<(String, String)>, selected: String, width: f32) {
@@ -358,12 +345,6 @@ impl Player {
     fn commit_edit(&mut self, w: &mut Window) {
         let k = std::mem::take(&mut self.ui.edit);
         let input = std::mem::take(&mut self.ui.input);
-        if k == "path" {
-            if !input.is_empty() {
-                self.browse(input)
-            }
-            return;
-        }
         if input.is_empty() {
             return;
         }
@@ -518,76 +499,38 @@ impl Player {
             "mute" | "nextFrame" | "prevFrame" | "audio" | "sub" => {
                 self.send(json!({"op":op,"value":arg}))
             }
-            "open" | "append" | "folder" | "subfile" => {
-                let path = if self.media.path.is_empty() {
-                    self.lib.history.first().map_or("", |e| e.path.as_str())
-                } else {
-                    &self.media.path
-                };
-                let path = Path::new(path)
-                    .parent()
-                    .unwrap_or(Path::new(""))
-                    .to_string_lossy()
-                    .into_owned();
-                self.browser.mode = if op == "subfile" { "sub" } else { op }.into();
-                self.browser.selected.clear();
-                self.browser.dir = Value::Null;
-                self.panel("folder");
-                self.browse(path)
-            }
-            "return" => {
-                let target = match self.browser.mode.as_str() {
-                    "sub" => "tracks",
-                    "open" => "",
-                    _ => "queue",
-                };
-                self.panel(target)
-            }
-            "parent" => self.browse(field(&self.browser.dir, "parent").into()),
-            "drives" => self.browse(String::new()),
-            "browse" => {
-                if self.ui.edit == "path" {
-                    self.commit_edit(w)
-                } else {
-                    self.browse(field(&self.browser.dir, "path").into())
-                }
-            }
-            "items" => {
-                if let Some(p) = self.browser.dir["items"][i].as_str() {
-                    self.browse(p.into())
-                }
-            }
-            "videos" => {
-                if let Some(p) = self.browser.dir["videos"][i].as_str() {
-                    self.picked(vec![p.into()])
-                }
-            }
-            "check" if self.browser.note.is_empty() => {
-                let list = if self.browser.mode == "folder" {
-                    "items"
-                } else {
-                    "videos"
-                };
-                if let Some(f) = self.browser.dir[list][i].as_str() {
-                    let sel = &mut self.browser.selected;
-                    if sel.iter().any(|s| s == f) {
-                        sel.retain(|p| p != f)
+            "open" | "append" | "folder" => self.choose(op),
+            "subfile" => self.choose("sub"),
+            "listMenu" => {
+                let tab = self.lib.tab();
+                let mut list = vec![(
+                    "toggle:thumbnails".to_string(),
+                    if self.lib.prefs["thumbnails"] == true {
+                        "Hide Thumbnails"
                     } else {
-                        sel.push(f.into())
+                        "Show Thumbnails"
                     }
+                    .to_string(),
+                )];
+                if self.lib.rows.iter().any(|r| matches!(r, Row::Folder(..))) {
+                    list.push((
+                        "expand".into(),
+                        if tab.expanded.is_empty() {
+                            "Expand All Folders"
+                        } else {
+                            "Collapse All Folders"
+                        }
+                        .into(),
+                    ))
                 }
+                if !tab.items.is_empty() || !tab.root.is_empty() {
+                    list.push(("clear".into(), "Clear List".into()))
+                }
+                self.popup(list, String::new(), 195.)
             }
-            "chosen" => self.picked(self.browser.selected.iter().map(PathBuf::from).collect()),
-            "choose" => self.choose(),
             "cancelScan" => {
                 self.browser.jobs.clear();
                 self.toast("Scan cancelled");
-            }
-            "addFolder" if self.browser.reading.is_none() && self.browser.note.is_empty() => {
-                let path = field(&self.browser.dir, "path");
-                if !path.is_empty() {
-                    self.picked(vec![path.into()])
-                }
             }
             "tab" => {
                 self.lib.select(i);
@@ -1053,12 +996,7 @@ impl Player {
             }
             return;
         }
-        if self.ui.edit == "path" && id == "addFolder" && !self.ui.input.is_empty() {
-            self.commit_edit(w);
-            cx.notify();
-            return;
-        }
-        if !self.ui.edit.is_empty() && id != "browse" {
+        if !self.ui.edit.is_empty() {
             self.commit_edit(w)
         }
         if e.button == MouseButton::Right {

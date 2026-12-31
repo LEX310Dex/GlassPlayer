@@ -1,114 +1,47 @@
 use super::{PathBuf, Result, SUB, VIDEO};
-use windows::{
-    Win32::{
-        Foundation::{HWND, LPARAM},
-        System::Com::*,
-        UI::Shell::*,
-    },
-    core::{PWSTR, w},
-};
 
-// The native shell dialog runs in a short-lived STA outside GPUI's message loop.
+// The native dialog runs in a short-lived process outside GPUI's message loop.
 pub fn select(path: &str, mode: &str) -> Result<Vec<PathBuf>> {
-    if mode != "folder" {
-        let picker = rfd::FileDialog::new().set_directory(path);
-        let files = if mode == "sub" {
-            picker
-                .add_filter("Subtitles", SUB)
-                .pick_file()
-                .map(|s| vec![s])
-        } else {
-            picker
-                .add_filter("Videos", VIDEO)
-                .add_filter("All Files", &["*"])
-                .pick_files()
-        };
-        return Ok(files.unwrap_or_default());
+    let mut picker = rfd::FileDialog::new();
+    if !path.is_empty() {
+        picker = picker.set_directory(path)
     }
-    // IFileDialog::Show can hang before creating a window on some systems.
-    // The shell tree also accepts pasted paths. Multi-select lives in our panel.
-    unsafe extern "system" fn initial(hwnd: HWND, msg: u32, _: LPARAM, data: LPARAM) -> i32 {
-        if msg == BFFM_INITIALIZED && data.0 != 0 {
-            unsafe {
-                windows_sys::Win32::UI::WindowsAndMessaging::SendMessageW(
-                    hwnd.0,
-                    BFFM_SETSELECTIONW,
-                    1,
-                    data.0,
-                );
-            }
-        }
-        0
-    }
-    let initial_path = path.encode_utf16().chain([0]).collect::<Vec<_>>();
-    let mut buf = vec![0u16; 32768];
-    let mut name = [0u16; 260];
-    let info = BROWSEINFOW {
-        pszDisplayName: PWSTR(name.as_mut_ptr()),
-        lpszTitle: w!("Choose folders to add (subfolders included)"),
-        ulFlags: BIF_RETURNONLYFSDIRS | BIF_EDITBOX | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON,
-        lpfn: Some(initial),
-        lParam: LPARAM(if path.is_empty() {
-            0
-        } else {
-            initial_path.as_ptr() as isize
-        }),
-        ..Default::default()
+    let files = match mode {
+        "folder" => picker.set_title("Add Folder").pick_folders(),
+        "sub" => picker
+            .set_title("Load Subtitles")
+            .add_filter("Subtitles", SUB)
+            .pick_file()
+            .map(|s| vec![s]),
+        _ => picker
+            .set_title(if mode == "append" {
+                "Add Videos"
+            } else {
+                "Open Video"
+            })
+            .add_filter("Videos", VIDEO)
+            .add_filter("All Files", &["*"])
+            .pick_files(),
     };
-    unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
-        let item = SHBrowseForFolderW(&info);
-        let selected = if item.is_null() {
-            None
-        } else {
-            let ok = SHGetPathFromIDListEx(item, &mut buf, GPFIDL_DEFAULT).as_bool();
-            CoTaskMemFree(Some(item.cast()));
-            Some(ok)
-        };
-        CoUninitialize();
-        match selected {
-            None => Ok(vec![]),
-            Some(false) => anyhow::bail!("Choose a local folder"),
-            Some(true) => {
-                let end = buf.iter().position(|&v| v == 0).unwrap_or(buf.len());
-                anyhow::ensure!(end > 0, "Choose a local folder");
-                Ok(vec![PathBuf::from(String::from_utf16(&buf[..end])?)])
-            }
-        }
-    }
+    Ok(files.unwrap_or_default())
 }
-// Shell extensions can block IFileDialog::Show before it creates any window.
-// Only the helper owns that call. The player's own browser stays usable.
+// Windows may hand the dialog to another program, such as a file manager that replaces it, so
+// having no window of its own does not mean that the helper is stuck. It has its own process: if it
+// ever does hang, the player goes on, and asking again starts a new one.
 use std::{
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, IsWindowVisible,
-};
+use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 pub struct Pending {
     pub id: u64,
     child: Child,
     started: Instant,
-    shown: bool,
 }
 impl Pending {
-    pub fn stalled(&mut self) -> bool {
-        if self.shown || self.started.elapsed() < Duration::from_secs(6) {
-            return false;
-        }
-        unsafe extern "system" fn check(
-            hwnd: windows_sys::Win32::Foundation::HWND,
-            pid: isize,
-        ) -> i32 {
-            let mut owner = 0;
-            unsafe {
-                GetWindowThreadProcessId(hwnd, &mut owner);
-                i32::from(owner != pid as u32 || IsWindowVisible(hwnd) == 0)
-            }
-        }
-        self.shown = unsafe { EnumWindows(Some(check), self.child.id() as isize) == 0 };
-        !self.shown
+    /// Whether this is the second click of an impatient hand, not a new request.
+    pub fn fresh(&self) -> bool {
+        self.started.elapsed() < Duration::from_secs(5)
     }
 }
 impl Drop for Pending {
@@ -129,11 +62,12 @@ pub fn start(
         .stdout(Stdio::piped())
         .stdin(Stdio::null())
         .spawn()?;
+    // Without it the dialog may come up behind the player.
+    unsafe { AllowSetForegroundWindow(child.id()) };
     let mut job = Pending {
         id,
         child,
         started: Instant::now(),
-        shown: false,
     };
     let output = job.child.stdout.take().unwrap();
     std::thread::Builder::new()
