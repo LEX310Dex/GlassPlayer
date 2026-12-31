@@ -189,6 +189,13 @@ fn texture(sample: &str, p: &Value) -> Option<Pic> {
     }
     image(32, 40, out)
 }
+/// A generous estimate: Latin letters take a little over half the width of CJK ones.
+pub fn text_width(s: &str, size: f32) -> f32 {
+    s.chars()
+        .map(|c| if (c as u32) < 0x2e80 { 0.58 } else { 1. })
+        .sum::<f32>()
+        * size
+}
 pub fn alpha(color: u32, a: u32) -> u32 {
     color << 8 | a.min(255)
 }
@@ -496,7 +503,7 @@ impl Player {
         let side = size(
             &s.panel,
             "width",
-            if s.panel == "queue" {
+            if s.panel == "queue" || s.panel == "settings" {
                 30. * fs
             } else {
                 26. * fs
@@ -518,7 +525,7 @@ impl Player {
             side,
             size(&s.panel, "height", height).clamp(214., height.max(214.)),
         ];
-        let card = size("info", "width", 332.).clamp(
+        let card = size("info", "width", 372.).clamp(
             246.,
             (width * 0.76)
                 .min(if s.panel.is_empty() {
@@ -640,17 +647,17 @@ impl Player {
                 false,
             );
             b.text(
-                [cx - 24., cy + 30., 87., 43.],
-                "打开视频",
+                [cx - 26., cy + 30., 98., 43.],
+                "Open Video",
                 b.fs + 1.,
                 0x08291f,
                 0,
                 true,
             );
-            b.zone(btn, "open", "打开视频  Ctrl+O");
+            b.zone(btn, "open", "Open Video  Ctrl+O");
             b.text(
                 [cx - 130., cy + 82., 260., 28.],
-                "或拖入视频和文件夹",
+                "or drop videos and folders here",
                 b.fs - 1.,
                 b.soft,
                 0,
@@ -687,7 +694,7 @@ impl Player {
                 "volume"
             },
             false,
-            "静音  M",
+            "Mute  M",
         );
         let vw = if w < 880. { 52. } else { 92. };
         b.slider(
@@ -736,9 +743,9 @@ impl Player {
                 ["order", "loop", "one", "shuffle"][mode],
                 MODES[mode],
             ),
-            (-1, "prev", "prev", "上一个  PageUp"),
-            (1, "next", "next", "下一个  PageDown"),
-            (2, "stop", "stop", "停止  S"),
+            (-1, "prev", "prev", "Previous  PageUp"),
+            (1, "next", "next", "Next  PageDown"),
+            (2, "stop", "stop", "Stop  S"),
         ] {
             let x = center + gap * i as f32;
             b.tool(
@@ -764,14 +771,19 @@ impl Player {
         b.zone(
             [center - r, y - r, 2. * r, 2. * r],
             "play",
-            "播放 / 暂停  空格",
+            "Play / Pause  Space",
         );
         let step = if w < 840. { 35. } else { 44. };
         for (i, id, icon, tip) in [
-            (0, "full", if s.full { "exit" } else { "full" }, "全屏  F"),
-            (1, "queue", "list", "播放列表  L"),
-            (2, "history", "history", "播放历史  H"),
-            (3, "tracks", "cc", "音轨和字幕  T"),
+            (
+                0,
+                "full",
+                if s.full { "exit" } else { "full" },
+                "Fullscreen  F",
+            ),
+            (1, "queue", "list", "Playlist  L"),
+            (2, "history", "history", "History  H"),
+            (3, "tracks", "cc", "Audio & Subtitles  T"),
         ] {
             b.tool(
                 [w - 52. - i as f32 * step, y - 17., 34., 34.],
@@ -832,31 +844,31 @@ impl Player {
             false,
         );
         for (i, id, icon, on, tip) in [
-            (0, "quit", "close", false, "关闭"),
+            (0, "quit", "close", false, "Close"),
             (
                 1,
                 "max",
                 if s.max { "restore" } else { "max" },
                 false,
-                "最大化 / 还原",
+                "Maximize / Restore",
             ),
-            (2, "min", "min", false, "最小化"),
+            (2, "min", "min", false, "Minimize"),
             (
                 3,
                 "settings",
                 "sliders",
                 s.panel == "settings",
-                "设置  Ctrl+,",
+                "Settings  Ctrl+,",
             ),
             (
                 4,
                 "theme",
                 if b.dark { "sun" } else { "moon" },
                 false,
-                "切换主题",
+                "Switch Theme",
             ),
-            (5, "pin", "pin", s.pin, "窗口置顶"),
-            (6, "info", "info", s.info, "视频信息  I"),
+            (5, "pin", "pin", s.pin, "Always on Top"),
+            (6, "info", "info", s.info, "Video Info  I"),
         ] {
             let x = s.w - 42. - i as f32 * 42. - if i > 2 { 14. } else { 0. };
             b.tool([x, 6., 36., 36.], id, icon, on, tip);
@@ -866,13 +878,13 @@ impl Player {
         }
     }
 }
-pub const MODES: [&str; 4] = ["顺序播放", "列表循环", "单个循环", "随机播放"];
+pub const MODES: [&str; 4] = ["Play in Order", "Repeat Playlist", "Repeat One", "Shuffle"];
 
 impl Player {
     fn floating(&self, b: &mut Paint) {
         let s = &self.ui;
         if let Some((id, lines)) = &s.confirm {
-            let w = if lines.len() > 2 { 518. } else { 410. };
+            let w = if lines.len() > 2 { 518. } else { 470. };
             let h = 100. + lines.len() as f32 * 27.;
             let x = (s.w - w) * 0.5;
             let y = (s.h - h) * 0.5;
@@ -896,16 +908,16 @@ impl Player {
             b.btn(
                 [x + w - 224., y + h - 51., 92., 32.],
                 "confirmNo",
-                "取消",
+                "Cancel",
                 false,
             );
             b.btn(
                 [x + w - 124., y + h - 51., 106., 32.],
                 "confirmYes",
                 if id == "download" {
-                    "同意并启用"
+                    "Agree & Enable"
                 } else {
-                    "确定"
+                    "OK"
                 },
                 true,
             )
@@ -949,14 +961,14 @@ impl Player {
                 )
             }
         } else if let Some((note, _)) = &s.note {
-            let width = (note.chars().count() as f32 * 14. + 38.).min(s.w - 44.);
+            let width = (text_width(note, 14.) + 38.).min(s.w - 44.);
             let r = [(s.w - width) / 2., s.h - 138., width, 34.];
             b.bg(r, 0x101917ef, 11.);
             b.text(r, note, 14., 0xf3faf6, 0, true)
         } else if s.tip_show && s.drag.is_none() {
             let tip = s.hit(s.point).tip;
             if !tip.is_empty() {
-                let width = (tip.chars().count() as f32 * 12. + 24.).min(s.w - 28.);
+                let width = (text_width(&tip, 12.) + 24.).min(s.w - 28.);
                 let x = (s.point[0] - width / 2.).clamp(6., s.w - width - 6.);
                 let y = if s.point[1] > 60. {
                     s.point[1] - 40.

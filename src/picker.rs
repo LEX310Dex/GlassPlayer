@@ -13,11 +13,14 @@ pub fn select(path: &str, mode: &str) -> Result<Vec<PathBuf>> {
     if mode != "folder" {
         let picker = rfd::FileDialog::new().set_directory(path);
         let files = if mode == "sub" {
-            picker.add_filter("字幕", SUB).pick_file().map(|s| vec![s])
+            picker
+                .add_filter("Subtitles", SUB)
+                .pick_file()
+                .map(|s| vec![s])
         } else {
             picker
-                .add_filter("视频", VIDEO)
-                .add_filter("所有文件", &["*"])
+                .add_filter("Videos", VIDEO)
+                .add_filter("All Files", &["*"])
                 .pick_files()
         };
         return Ok(files.unwrap_or_default());
@@ -42,7 +45,7 @@ pub fn select(path: &str, mode: &str) -> Result<Vec<PathBuf>> {
     let mut name = [0u16; 260];
     let info = BROWSEINFOW {
         pszDisplayName: PWSTR(name.as_mut_ptr()),
-        lpszTitle: w!("选择要添加的文件夹（包含子目录）"),
+        lpszTitle: w!("Choose folders to add (subfolders included)"),
         ulFlags: BIF_RETURNONLYFSDIRS | BIF_EDITBOX | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON,
         lpfn: Some(initial),
         lParam: LPARAM(if path.is_empty() {
@@ -65,10 +68,10 @@ pub fn select(path: &str, mode: &str) -> Result<Vec<PathBuf>> {
         CoUninitialize();
         match selected {
             None => Ok(vec![]),
-            Some(false) => anyhow::bail!("请选择本地文件夹"),
+            Some(false) => anyhow::bail!("Choose a local folder"),
             Some(true) => {
                 let end = buf.iter().position(|&v| v == 0).unwrap_or(buf.len());
-                anyhow::ensure!(end > 0, "请选择本地文件夹");
+                anyhow::ensure!(end > 0, "Choose a local folder");
                 Ok(vec![PathBuf::from(String::from_utf16(&buf[..end])?)])
             }
         }

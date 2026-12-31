@@ -61,7 +61,7 @@ impl Player {
             placement::capture(self.hwnd, &mut self.lib.state["window"])
         }
         if let Err(e) = self.lib.commit(edited) {
-            self.toast(format!("保存设置失败 · {e}"))
+            self.toast(format!("Could not save settings · {e}"))
         }
         self.saved = Instant::now();
         self.dirty = false
@@ -102,7 +102,7 @@ impl Player {
         w.set_window_title(&format!("{} · GlassPlayer 1.1.0", name(&file)));
         self.send(json!({"op":"play","value":file,"start":pos,"paused":paused}));
         if start.is_none() && pos > 0. {
-            self.toast(format!("从 {} 继续播放", clock(pos)))
+            self.toast(format!("Resuming from {}", clock(pos)))
         }
     }
     pub fn stop(&mut self, w: &mut Window) {
@@ -270,20 +270,20 @@ impl Player {
             if !append || self.media.path.is_empty() {
                 self.play(file, None, false, w)
             } else {
-                self.toast(format!("已添加 {count} 个视频"))
+                self.toast(format!("Videos added: {count}"))
             }
             self.save("")
         } else if subs.is_empty() {
-            self.toast("没有找到可播放的视频")
+            self.toast("No playable videos found")
         }
         if skipped > 0 {
             self.toast(format!(
-                "新增 {count} 个视频，跳过 {skipped} 个无法读取的项目"
+                "Videos added: {count}. Unreadable items skipped: {skipped}"
             ));
         }
         for s in subs {
             if self.media.path.is_empty() {
-                self.toast("请先打开视频");
+                self.toast("Open a video first");
                 continue;
             }
             if !self.media.subtitles.contains(&s) {
@@ -487,7 +487,7 @@ impl Player {
                         }
                         self.import(import, w)
                     }
-                    Err(e) => self.toast(format!("导入失败 · {e}")),
+                    Err(e) => self.toast(format!("Import failed · {e}")),
                 }
             }
             Msg::Chosen(id, files) => {
@@ -501,7 +501,7 @@ impl Player {
                 if self.ui.panel == "folder" {
                     match files {
                         Ok(files) => self.picked(files),
-                        Err(e) => self.toast(format!("系统选择失败 · {e}")),
+                        Err(e) => self.toast(format!("System picker failed · {e}")),
                     }
                 }
             }
@@ -520,7 +520,7 @@ impl Player {
                         self.browser.selected.clear();
                         self.ui.scroll = 0.;
                     }
-                    Err(e) => self.browser.note = format!("读取失败 · {e}"),
+                    Err(e) => self.browser.note = format!("Could not read · {e}"),
                 }
                 if self.log.is_some() {
                     self.log(json!({"event":"directories","error":self.browser.note,"count":self.browser.dir["count"]}))
@@ -623,9 +623,9 @@ impl Player {
                         self.sys.installed = v["ok"] == true;
                         if self.sys.installed && self.lib.prefs["interpolator"] == "vfg" {
                             self.change("vfg", json!(true), w);
-                            self.toast("VFG 已安装并开启")
+                            self.toast("VFG installed and enabled")
                         } else if self.sys.installed {
-                            self.toast("VFG 已安装")
+                            self.toast("VFG installed")
                         } else {
                             self.toast(field(&v, "text"))
                         }
@@ -643,11 +643,11 @@ impl Player {
                         {
                             self.change("vfg", json!(false), w);
                             self.toast(if self.lib.prefs["interpolator"] == "mvtools" {
-                                "MVTools 启动失败，已恢复普通播放"
+                                "MVTools failed to start. Back to normal playback"
                             } else if self.lib.prefs["interpolator"] == "rife" {
-                                "RIFE 启动失败，已恢复普通播放"
+                                "RIFE failed to start. Back to normal playback"
                             } else {
-                                "VFG 启动失败，已恢复普通播放"
+                                "VFG failed to start. Back to normal playback"
                             })
                         } else if self.sys.warning != text {
                             self.toast(&text)

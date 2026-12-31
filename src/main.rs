@@ -318,7 +318,7 @@ fn run(dir: PathBuf) -> Result<()> {
                     std::ptr::null(),
                 ) as isize
             };
-            assert_ne!(video, 0, "无法创建视频子窗口");
+            assert_ne!(video, 0, "Could not create the video window");
 
             rf_glass::set_opening(hwnd, true);
             look::look(hwnd, &lib.prefs, w.is_maximized());

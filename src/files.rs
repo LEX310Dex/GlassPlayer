@@ -53,7 +53,7 @@ fn read_tree(root: &Path, progress: &Progress, skipped: &mut usize) -> Result<Ve
     let mut dirs = vec![root.to_owned()];
     let mut out = Vec::new();
     while let Some(dir) = dirs.pop() {
-        anyhow::ensure!(!progress.stopped.load(Relaxed), "已取消");
+        anyhow::ensure!(!progress.stopped.load(Relaxed), "Cancelled");
         let mut children = Vec::new();
         let mut clips = Vec::new();
         for entry in match fs::read_dir(&dir) {
@@ -63,7 +63,7 @@ fn read_tree(root: &Path, progress: &Progress, skipped: &mut usize) -> Result<Ve
                 continue;
             }
         } {
-            anyhow::ensure!(!progress.stopped.load(Relaxed), "已取消");
+            anyhow::ensure!(!progress.stopped.load(Relaxed), "Cancelled");
             progress.visited.fetch_add(1, Relaxed);
             let Ok(entry) = entry else {
                 *skipped += 1;
@@ -107,7 +107,7 @@ fn collect_paths(paths: Vec<PathBuf>, append: bool, progress: &Progress) -> Resu
     let mut loose = vec![];
     let mut roots = std::collections::HashSet::new();
     for p in paths {
-        anyhow::ensure!(!progress.stopped.load(Relaxed), "已取消");
+        anyhow::ensure!(!progress.stopped.load(Relaxed), "Cancelled");
         let path = std::path::absolute(p)?;
         let Some(s) = path.to_str() else {
             result.skipped += 1;
@@ -140,7 +140,7 @@ fn directories(path: &str, mode: &str) -> Result<Value> {
         return Ok(json!({"items":drives,"path":"","parent":""}));
     }
     let path = Path::new(path);
-    anyhow::ensure!(path.is_absolute(), "请输入完整的文件夹路径");
+    anyhow::ensure!(path.is_absolute(), "Enter a full folder path");
     let mut items = Vec::new();
     let mut videos = vec![];
     for entry in fs::read_dir(path)?.flatten() {
@@ -189,12 +189,12 @@ impl Player {
             .name("playlist-scan".into())
             .spawn(move || {
                 let result = std::panic::catch_unwind(|| collect_paths(paths, append, &progress))
-                    .unwrap_or_else(|_| Err(anyhow::anyhow!("无法处理目录中的文件名")));
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!("Could not process the file names in this folder")));
                 let _ = tx.try_send(Msg::Scanned(id, result));
             });
         if task.is_err() {
             self.browser.jobs.remove(&id);
-            self.toast("无法启动扫描，请重试");
+            self.toast("Could not start the scan. Try again");
         }
     }
     fn poll_files(&mut self) -> bool {
@@ -205,7 +205,7 @@ impl Player {
         {
             f.request += 1;
             f.reading = None;
-            f.note = "读取超时，请重试或选择其他目录".into();
+            f.note = "Timed out. Try again or pick another folder".into();
             changed = true;
         }
         let n = f.jobs.len();
@@ -213,11 +213,11 @@ impl Player {
         f.jobs.retain(|_, j| !j.expired(now));
         if f.picker.as_mut().is_some_and(picker::Pending::stalled) {
             f.picker = None;
-            self.toast("系统选择框未响应，请使用列表或粘贴路径");
+            self.toast("The system picker is not responding. Use the list or paste a path");
             return true;
         }
         if n != f.jobs.len() {
-            self.toast("目录长时间无响应，已停止本次扫描")
+            self.toast("The folder stopped responding. Scan stopped")
         }
         changed
     }

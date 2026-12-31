@@ -42,7 +42,7 @@ impl Mpv {
             );
             ensure!(
                 !module.is_null(),
-                "无法加载 {} · {}",
+                "Could not load {} · {}",
                 path.display(),
                 std::io::Error::last_os_error()
             );
@@ -52,13 +52,13 @@ impl Mpv {
             };
             let create: unsafe extern "C" fn() -> Handle = p.symbol(c"mpv_create")?;
             p.handle = create();
-            ensure!(!p.handle.is_null(), "mpv_create 失败");
+            ensure!(!p.handle.is_null(), "mpv_create failed");
             Ok(p)
         }
     }
     pub unsafe fn symbol<T: Copy>(&self, name: &CStr) -> Result<T> {
         let ptr = unsafe { GetProcAddress(self.module, name.as_ptr().cast()) }
-            .context("libmpv 版本不兼容")?;
+            .context("Incompatible libmpv version")?;
         Ok(unsafe { std::mem::transmute_copy(&ptr) })
     }
     fn check(&self, n: i32, what: &str) -> Result<()> {

@@ -209,7 +209,7 @@ fn handle(m: &Mpv, v: &Value) -> Result<()> {
         "play" => {
             ensure!(
                 Path::new(arg).is_absolute() && Path::new(arg).is_file(),
-                "找不到本地文件"
+                "Local file not found"
             );
             let start = v["start"].as_f64().unwrap_or(0.).max(0.);
             m.set("pause", if v["paused"] == true { "yes" } else { "no" })?;
@@ -250,7 +250,7 @@ fn handle(m: &Mpv, v: &Value) -> Result<()> {
         "audio" => m.set("aid", arg),
         "sub" => m.set("sid", arg),
         "subfile" => {
-            ensure!(Path::new(arg).is_file(), "找不到字幕文件");
+            ensure!(Path::new(arg).is_file(), "Subtitle file not found");
             m.command(&["sub-add", arg, "select"])
         }
         "config" => configure(m, &v["value"]),
@@ -312,7 +312,7 @@ pub fn run(
         ("audio-buffer", "0.10"),
         ("idle", "yes"),
         ("sub-auto", "exact"),
-        ("slang", "zh,chi,zho,chs,eng"),
+        ("slang", "en,eng"),
         ("hdr-compute-peak", "auto"),
     ] {
         m.option(k, v)?;
@@ -562,7 +562,7 @@ pub fn run(
                     if reason == 4 {
                         active = false;
                         send(
-                            json!({"event":"error","op":"play","text":"无法播放此文件，请检查文件内容、解码器或视频增强设置。"}),
+                            json!({"event":"error","op":"play","text":"Can't play this file. Check the file, decoder or enhancement settings."}),
                         )
                     }
                 }
