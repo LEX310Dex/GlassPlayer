@@ -57,7 +57,7 @@ impl Player {
     }
     pub fn save(&mut self, edited: &str) {
         self.remember();
-        if !self.ui.full && self.lib.primary {
+        if !self.ui.full && self.ui.mini.is_none() && self.lib.primary {
             placement::capture(self.hwnd, &mut self.lib.state["window"])
         }
         if let Err(e) = self.lib.commit(edited) {
@@ -114,6 +114,7 @@ impl Player {
         if self.ui.full {
             w.toggle_fullscreen()
         }
+        self.leave_mini();
         w.set_window_title("GlassPlayer 1.1.0");
         self.save("")
     }
@@ -332,7 +333,7 @@ impl Player {
         let mut redraw = self.poll_files();
         // Remember a move/resize even when paused, or when the next operation
         // is maximizing. Never record temporary fullscreen or minimized bounds.
-        if self.lib.primary && !self.ui.full && !self.closing {
+        if self.lib.primary && !self.ui.full && self.ui.mini.is_none() && !self.closing {
             let mut next = self.lib.state["window"].clone();
             placement::capture(self.hwnd, &mut next);
             if next != self.lib.state["window"] {

@@ -47,6 +47,7 @@ use std::{
 };
 mod instance;
 mod legacy;
+mod mini;
 mod picker;
 mod preview;
 mod render;

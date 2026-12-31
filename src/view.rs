@@ -80,6 +80,10 @@ pub struct Ui {
     pub dpi: f32,
     pub full: bool,
     pub borderless: bool,
+    pub mini: Option<mini::Mini>,
+    pub mini_last: Option<windows_sys::Win32::Foundation::RECT>,
+    /// Asked for in fullscreen, which has to end first.
+    pub mini_next: bool,
     pub max: bool,
     pub top: bool,
     pub pin: bool,
@@ -441,6 +445,10 @@ impl Player {
         }
     }
     fn layout(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.ui.mini_next && !w.is_fullscreen() {
+            self.ui.mini_next = false;
+            self.enter_mini(true)
+        }
         let n = if self.ui.info && self.media.loaded {
             self.details().0.len()
         } else {
@@ -465,8 +473,9 @@ impl Player {
         s.h = w.viewport_size().height.into();
         s.dpi = w.scale_factor();
         s.max = w.is_maximized();
-        let borderless =
-            !w.is_fullscreen() && p["borderless"] == true && !self.media.path.is_empty();
+        let borderless = !w.is_fullscreen()
+            && (p["borderless"] == true || s.mini.is_some())
+            && !self.media.path.is_empty();
         if s.full != w.is_fullscreen() || s.borderless != borderless {
             s.borderless = borderless;
             s.wake = borderless.then(Instant::now);
@@ -474,7 +483,11 @@ impl Player {
             s.full = w.is_fullscreen();
             s.last_move = Some(Instant::now());
             // Suppress the Windows 11 one-pixel border and corners in video-only modes.
-            let corner: i32 = if s.full || borderless { 1 } else { 2 };
+            let corner: i32 = if s.full || borderless && s.mini.is_none() {
+                1
+            } else {
+                2
+            };
             let border: u32 = if s.full || borderless {
                 0xfffffffe
             } else {
@@ -667,6 +680,10 @@ impl Player {
         if !s.visible() {
             return;
         }
+        if s.mini.is_some() {
+            self.mini_bar(b);
+            return;
+        }
         let bar = h - 88.;
         let y = bar + 50.;
         b.bg(
@@ -733,7 +750,8 @@ impl Player {
             -1,
             true,
         );
-        let center = w / 2.;
+        // A narrow window needs the room on the right for the buttons there.
+        let center = w / 2. - (760. - w).max(0.) / 2.;
         let gap = if w < 810. { 37. } else { 49. };
         let mode = (num(p, "mode") as usize) % 4;
         for (i, id, icon, tip) in [
@@ -781,10 +799,11 @@ impl Player {
                 if s.full { "exit" } else { "full" },
                 "Fullscreen  F",
             ),
-            (4, "info", "info", "Video Info  I"),
-            (1, "queue", "list", "Playlist  L"),
-            (2, "history", "history", "History  H"),
-            (3, "tracks", "cc", "Audio & Subtitles  T"),
+            (5, "info", "info", "Video Info  I"),
+            (1, "pop", "newWindow", "Pop Out  P"),
+            (2, "queue", "list", "Playlist  L"),
+            (3, "history", "history", "History  H"),
+            (4, "tracks", "cc", "Audio & Subtitles  T"),
         ] {
             b.tool(
                 [w - 52. - i as f32 * step, y - 17., 34., 34.],
@@ -795,7 +814,7 @@ impl Player {
             )
         }
         b.btn(
-            [w - 76. - 5. * step, y - 16., 57., 32.],
+            [w - 76. - 6. * step, y - 16., 57., 32.],
             "pick:speed",
             format!("{}×", num(p, "speed")),
             false,
@@ -810,10 +829,60 @@ impl Player {
             b.text(r, clock(at), 13., b.fg, 0, true)
         }
     }
+    /// What the pop-out shows while the pointer is over it.
+    fn mini_bar(&self, b: &mut Paint) {
+        let s = &self.ui;
+        let m = &self.media;
+        let (w, h) = (s.w, s.h);
+        let shade = alpha(b.base, 205);
+        b.bg([0., 0., w, 38.], shade, 0.);
+        b.bg([0., h - 32., w, 32.], shade, 0.);
+        b.zone([0., h - 32., w, 32.], "block", "");
+        let muted = m.tick["mute"] == "yes" || num(&self.lib.prefs, "volume") == 0.;
+        for (x, id, icon, tip) in [
+            (5., "pop", "restore", "Back to Player  Esc"),
+            (
+                39.,
+                "mute",
+                if muted { "mute" } else { "volume" },
+                "Mute  M",
+            ),
+            (w - 37., "quit", "close", "Close"),
+        ] {
+            b.tool([x, 3., 32., 32.], id, icon, false, tip)
+        }
+        b.text(
+            [76., 0., w - 118., 38.],
+            format!("{} / {}", clock(s.seek.unwrap_or(m.pos)), clock(m.dur)),
+            12.,
+            b.soft,
+            1,
+            true,
+        );
+        let (cx, cy) = (w / 2., h / 2.);
+        let r = if s.hover == "play" { 24. } else { 22. };
+        b.bg([cx - r, cy - r, r * 2., r * 2.], alpha(MINT, 255), r);
+        b.pic(
+            [cx - 11., cy - 11., 22., 22.],
+            &s.sprites[if m.loaded && !m.paused && !m.ended {
+                "paused"
+            } else {
+                "playd"
+            }],
+            0.,
+            false,
+        );
+        b.zone([cx - r, cy - r, r * 2., r * 2.], "play", "");
+        b.slider(
+            [20., h - 27., w - 40., 22.],
+            "seek",
+            (s.seek.unwrap_or(m.pos) / m.dur.max(0.01)) as f32,
+        )
+    }
     fn top_bar(&self, b: &mut Paint) {
         let s = &self.ui;
         let fixed = self.lib.prefs["fixedTop"] == true && !s.borderless;
-        if !s.top && (s.full || !fixed) {
+        if s.mini.is_some() || !s.top && (s.full || !fixed) {
             return;
         }
         let bar = [0., 0., s.w, 48.];

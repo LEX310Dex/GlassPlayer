@@ -43,6 +43,7 @@ fn action(key: &str) -> &'static str {
         "H" => "history",
         "L" => "queue",
         "I" => "info",
+        "P" => "pop",
         "PageUp" => "prev",
         "PageDown" => "next",
         "," => "prevFrame",
@@ -94,6 +95,24 @@ fn confirmation(op: &str) -> Option<&'static [&'static str]> {
     })
 }
 impl Player {
+    pub fn enter_mini(&mut self, from_fullscreen: bool) {
+        self.save("");
+        self.panel("");
+        self.ui.info = false;
+        self.ui.top = false;
+        self.ui.hover.clear();
+        let video = &self.media.info;
+        let size = mini::fit(num(video, "width"), num(video, "height"));
+        let before = from_fullscreen.then_some(&self.lib.state["window"]);
+        self.ui.mini = Some(mini::enter(self.hwnd, size, self.ui.mini_last, before))
+    }
+    pub fn leave_mini(&mut self) {
+        if let Some(m) = self.ui.mini.take() {
+            self.ui.hover.clear();
+            self.ui.tip_show = false;
+            self.ui.mini_last = Some(mini::leave(self.hwnd, m, self.ui.pin))
+        }
+    }
     pub fn panel(&mut self, p: &str) {
         self.ui.panel = p.into();
         self.ui.input.clear();
@@ -426,6 +445,24 @@ impl Player {
                         SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,
                     );
                 }
+            }
+            "pop" => {
+                if self.ui.mini.is_some() {
+                    self.leave_mini()
+                } else if !self.media.loaded {
+                    self.toast("Open a video first")
+                } else if self.ui.full {
+                    self.ui.mini_next = true;
+                    w.toggle_fullscreen()
+                } else {
+                    self.enter_mini(false)
+                }
+            }
+            // These need the whole window.
+            "full" | "info" | "settings" | "tracks" | "queue" | "history"
+                if self.ui.mini.is_some() =>
+            {
+                self.leave_mini()
             }
             "theme" => self.change("dark", json!(self.lib.prefs["dark"] != true), w),
             "full" => {
@@ -836,7 +873,9 @@ impl Player {
             if self.ui.popup.take().is_some() {
                 return;
             }
-            if !self.ui.panel.is_empty() {
+            if self.ui.mini.is_some() {
+                self.leave_mini()
+            } else if !self.ui.panel.is_empty() {
                 self.panel("")
             } else if self.ui.info {
                 self.ui.info = false
@@ -998,6 +1037,16 @@ impl Player {
         }
         if !self.ui.edit.is_empty() {
             self.commit_edit(w)
+        }
+        if self.ui.mini.is_some() && matches!(id, "video" | "block" | "") {
+            // The picture is the handle.
+            if e.click_count == 2 {
+                self.leave_mini();
+                cx.notify()
+            } else if e.button == MouseButton::Left {
+                w.start_window_move()
+            }
+            return;
         }
         if e.button == MouseButton::Right {
             if self.ui.popup.take().is_some() {
