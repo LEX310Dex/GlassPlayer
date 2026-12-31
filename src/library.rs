@@ -13,7 +13,7 @@ pub fn name(path: &str) -> &str {
 pub fn defaults() -> Value {
     json!({
      "dark":true,"glass":true,"frost":65,"tint":74,"cardTint":50,"panelSizes":{},
-     "startupPanel":"queue","fixedTop":false,"borderless":false,"externalOpen":"new","speed":1,
+     "startupPanel":"queue","fixedTop":true,"layout":2,"borderless":false,"externalOpen":"new","speed":1,
      "saturation":56,"refraction":67,"font":"Segoe UI","size":14,"volume":70,
      "hw":"auto","hdr":"auto","vsr":false,"rtx":false,"vfg":false,"interpolator":crate::vfg::preferred(),"adaptiveVfg":true,
      "fpsLimit":-1,"resLimit":2160,"multiple":2,"rifeQuality":1280,"mvtoolsQuality":1280,"autoUpdate":true,
@@ -165,6 +165,10 @@ impl Library {
                     prefs[k] = v.clone()
                 }
             }
+        }
+        // Settings saved before the toolbar was shown by default get it once.
+        if s["prefs"]["layout"].is_null() {
+            prefs["fixedTop"] = json!(true)
         }
         let mut tabs: Vec<Tab> = serde_json::from_value(s["tabs"].clone()).unwrap_or_default();
         if tabs.first().is_none_or(|t| !t.root.is_empty()) {

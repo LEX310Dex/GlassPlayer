@@ -1157,8 +1157,7 @@ impl Player {
         {
             cx.notify()
         }
-        let top = !s.full
-            && (s.borderless || self.lib.prefs["fixedTop"] != true)
+        let top = (s.full || s.borderless || self.lib.prefs["fixedTop"] != true)
             && pt[1] < if s.top { 51. } else { 19. };
         if top {
             s.top_since = Some(Instant::now())

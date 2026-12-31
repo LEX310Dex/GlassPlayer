@@ -396,7 +396,7 @@ impl<'a> Paint<'a> {
                 } else {
                     self.hover
                 },
-                8.,
+                if w == CAPTION { 0. } else { 8. },
             )
         }
         let size = if w < 32. {
@@ -773,7 +773,7 @@ impl Player {
             "play",
             "Play / Pause  Space",
         );
-        let step = if w < 840. { 35. } else { 44. };
+        let step = if w < 860. { 34. } else { 42. };
         for (i, id, icon, tip) in [
             (
                 0,
@@ -781,6 +781,7 @@ impl Player {
                 if s.full { "exit" } else { "full" },
                 "Fullscreen  F",
             ),
+            (4, "info", "info", "Video Info  I"),
             (1, "queue", "list", "Playlist  L"),
             (2, "history", "history", "History  H"),
             (3, "tracks", "cc", "Audio & Subtitles  T"),
@@ -789,12 +790,12 @@ impl Player {
                 [w - 52. - i as f32 * step, y - 17., 34., 34.],
                 id,
                 icon,
-                s.panel == id,
+                s.panel == id || id == "info" && s.info,
                 tip,
             )
         }
         b.btn(
-            [w - 76. - 4. * step, y - 16., 57., 32.],
+            [w - 76. - 5. * step, y - 16., 57., 32.],
             "pick:speed",
             format!("{}×", num(p, "speed")),
             false,
@@ -812,7 +813,7 @@ impl Player {
     fn top_bar(&self, b: &mut Paint) {
         let s = &self.ui;
         let fixed = self.lib.prefs["fixedTop"] == true && !s.borderless;
-        if s.full || (!fixed && !s.top) {
+        if !s.top && (s.full || !fixed) {
             return;
         }
         let bar = [0., 0., s.w, 48.];
@@ -822,7 +823,7 @@ impl Player {
                 b.base,
                 if self.lib.prefs["glass"] != true {
                     255
-                } else if !fixed {
+                } else if s.full || !fixed {
                     244
                 } else if s.max {
                     147
@@ -832,52 +833,77 @@ impl Player {
             ),
             0.,
         );
-        b.zone(bar, "move", "");
+        b.zone(bar, if s.full { "block" } else { "move" }, "");
         b.icon([15., 11., 26., 26.], "brand", false);
         b.text([50., 0., 112., 48.], "GlassPlayer", 16., b.fg, -1, true);
         b.text(
-            [165., 0., s.w - 500., 48.],
+            [165., 0., s.w - 165. - 350., 48.],
             name(&self.media.path),
             13.,
             b.soft,
             0,
             false,
         );
+        // Window buttons sit in the corner, as in any other window.
+        let (max, icon, tip) = if s.full {
+            ("full", "exit", "Exit Fullscreen  Esc")
+        } else if s.max {
+            ("max", "restore", "Restore")
+        } else {
+            ("max", "max", "Maximize")
+        };
+        for (i, id, icon, tip) in [
+            (1, "quit", "close", "Close"),
+            (2, max, icon, tip),
+            (3, "min", "min", "Minimize"),
+        ] {
+            b.tool(
+                [s.w - i as f32 * CAPTION, 0., CAPTION, 48.],
+                id,
+                icon,
+                false,
+                tip,
+            )
+        }
+        let x = s.w - 3. * CAPTION - 10.;
+        b.bg([x, 15., 1., 18.], b.rail, 0.);
+        let r = [x - 114., 8., 104., 32.];
+        let on = s.panel == "settings";
+        b.btn(r, "settings", "", on);
+        b.icon([r[0] + 11., 15., 18., 18.], "sliders", on);
+        b.text(
+            [r[0] + 36., 8., 66., 32.],
+            "Settings",
+            13.,
+            if on { b.accent } else { b.fg },
+            -1,
+            true,
+        );
+        b.zone(r, "settings", "Settings  Ctrl+,");
+        if self.sys.newer {
+            b.bg([r[0] + 95., 11., 6., 6.], alpha(b.accent, 255), 3.)
+        }
         for (i, id, icon, on, tip) in [
-            (0, "quit", "close", false, "Close"),
             (
                 1,
-                "max",
-                if s.max { "restore" } else { "max" },
-                false,
-                "Maximize / Restore",
-            ),
-            (2, "min", "min", false, "Minimize"),
-            (
-                3,
-                "settings",
-                "sliders",
-                s.panel == "settings",
-                "Settings  Ctrl+,",
-            ),
-            (
-                4,
                 "theme",
                 if b.dark { "sun" } else { "moon" },
                 false,
                 "Switch Theme",
             ),
-            (5, "pin", "pin", s.pin, "Always on Top"),
-            (6, "info", "info", s.info, "Video Info  I"),
+            (2, "pin", "pin", s.pin, "Always on Top"),
         ] {
-            let x = s.w - 42. - i as f32 * 42. - if i > 2 { 14. } else { 0. };
-            b.tool([x, 6., 36., 36.], id, icon, on, tip);
-            if id == "settings" && self.sys.newer {
-                b.bg([x + 28., 9., 6., 6.], alpha(b.accent, 255), 3.)
-            }
+            b.tool(
+                [r[0] - 2. - i as f32 * 38., 7., 34., 34.],
+                id,
+                icon,
+                on,
+                tip,
+            )
         }
     }
 }
+const CAPTION: f32 = 46.;
 pub const MODES: [&str; 4] = ["Play in Order", "Repeat Playlist", "Repeat One", "Shuffle"];
 
 impl Player {
