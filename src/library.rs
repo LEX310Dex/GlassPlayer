@@ -12,7 +12,7 @@ pub fn name(path: &str) -> &str {
 }
 pub fn defaults() -> Value {
     json!({
-     "language":"auto","dark":true,"glass":true,"frost":65,"tint":74,"cardTint":50,"panelSizes":{},
+     "language":"auto","animations":true,"dark":true,"glass":true,"frost":65,"tint":74,"cardTint":50,"panelSizes":{},
      "startupPanel":"queue","fixedTop":true,"layout":2,"borderless":false,"externalOpen":"new","speed":1,
      "saturation":56,"refraction":67,"font":"Segoe UI","size":14,"volume":70,
      "hw":"auto","hdr":"auto","vsr":false,"rtx":false,"vfg":false,"interpolator":crate::vfg::preferred(),"adaptiveVfg":true,

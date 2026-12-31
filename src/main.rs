@@ -50,6 +50,7 @@ use std::{
 mod instance;
 mod legacy;
 mod mini;
+mod motion;
 mod picker;
 mod preview;
 mod render;
@@ -393,6 +394,7 @@ fn run(dir: PathBuf) -> Result<()> {
                     false
                 });
                 cx.observe_window_activation(w, |a, w, cx| {
+                    a.ui.animated = motion::wanted();
                     if w.is_window_active() {
                         a.instance.focused();
                         a.save("focus")
@@ -421,7 +423,9 @@ fn run(dir: PathBuf) -> Result<()> {
                 me.config();
                 me.send(json!({"op":"volume","value":me.lib.prefs["volume"]}));
                 me.send(json!({"op":"speed","value":me.lib.prefs["speed"]}));
+                me.ui.animated = motion::wanted();
                 if paths.is_empty() {
+                    me.ui.motion.start_splash(Instant::now());
                     // With nothing to list, the start screen has one thing to do.
                     let queue = me.lib.tabs.iter().any(|t| !t.items.is_empty());
                     let view = field(&me.lib.prefs, "startupPanel");

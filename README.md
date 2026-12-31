@@ -36,6 +36,7 @@ This is a modified version of [GlassPlayer 1.1.0](https://github.com/Evelynn226/
 | **Settings and window buttons** | Hidden until the pointer reaches the top edge | Always visible, with a labelled **Settings** button |
 | **Toolbar in fullscreen** | Never shown | Shown at the top edge, with Exit Fullscreen and Close |
 | **Playlist toolbar** | Up to four buttons and always a tab | **Add Videos**, **Add Folder** and a menu. Tabs appear with the second list |
+| **Motion** | Instant changes | A short splash and soft transitions, with no work at rest |
 | **First start** | An empty playlist beside the start screen | One button: **Open Video** |
 
 ![The playlist beside a playing video. The toolbar at the top has a labelled Settings button, and all video controls are together at the bottom.](docs/images/english/playlist.webp)
@@ -54,12 +55,18 @@ Press **P**, or the button beside fullscreen. The player becomes a small window 
 
 The player speaks the language of Windows: Chinese on a Chinese Windows, English on any other. **Settings → Look → Language** changes it at once, without a restart. In the code both texts stand side by side, as in `l!("Open Video", "打开视频")`, so the compiler does not let one be forgotten.
 
+### Splash and transitions
+
+The logo appears first, where the start screen has it, and the rest comes up around it in under a second. It already takes clicks meanwhile, and a video opened from File Explorer starts without it. Buttons light up softly, switches slide, play turns into pause, and panels, menus and the fullscreen controls fade.
+
+Frames are drawn for this only while something moves. On the test computer, CPU use at rest and during playback was the same with and without it. It follows **Animation effects** in Windows, and **Settings → Look → Animations** turns it off.
+
 ### Smaller changes
 
 - Text wraps between words or Chinese characters, and columns and tooltips have room for both languages.
 - With several subtitle languages in a file, the one of the interface is chosen first.
 - Settings from GlassPlayer 1.1.0 are kept. The toolbar is switched to always visible once, and you can hide it again under **Settings → Look → Top Toolbar**.
-- Two more tests cover the wrapping of text and the size of the pop-out.
+- Four more tests cover the wrapping of text, the size of the pop-out and the transitions.
 
 ### Good to know
 

@@ -416,7 +416,7 @@ impl Player {
     pub fn side(&self, b: &mut Paint) -> (f32, Option<String>) {
         let s = &self.ui;
         let [x, y, w, h] = s.side;
-        let panel = s.panel.as_str();
+        let panel = s.shown.as_str();
         let l = x + 14.;
         let rw = w - 28.;
         self.surface(b, s.side, 1);
@@ -577,7 +577,10 @@ impl Player {
         let mut request = None;
         b.bg([l, top - 4., rw, 1.], b.hover, 0.);
         b.region([x + 7., top, w - 14., height], |b| match panel {
-            "settings" => pos = self.settings(b, l, pos, rw),
+            "settings" => {
+                let t = b.motion.enter(&format!("section:{}", s.section));
+                pos = b.fade(t, [0., 8.], true, |b| self.settings(b, l, pos, rw))
+            }
             "tracks" => {
                 for (k, t, sel) in [
                     ("audio", l!("Audio", "音轨"), "aid"),
@@ -641,8 +644,10 @@ impl Player {
                     }
                     let id = format!("history:{i}");
                     let active = e.path == self.media.path;
-                    if active || b.hot == id {
-                        b.bg([l, y, rw, 61.], if active { b.active } else { b.hover }, 9.)
+                    let glow = b.glow(&id);
+                    if active || glow > 0. {
+                        let lit = motion::mix(b.hover & !255, b.hover, glow);
+                        b.bg([l, y, rw, 61.], if active { b.active } else { lit }, 9.)
                     }
                     b.text(
                         [l + 9., y + 4., rw - 46., 27.],
@@ -721,7 +726,7 @@ impl Player {
                         Row::Folder(k, label, _, count) => {
                             let expanded = tab.expanded.contains(k);
                             let id = format!("branch:{i}");
-                            b.bg([x, y, w, h], if b.hot == id { b.rail } else { b.hover }, 7.);
+                            b.bg([x, y, w, h], motion::mix(b.hover, b.rail, b.glow(&id)), 7.);
                             b.text(
                                 [x + 6., y, 15., h],
                                 if expanded { "▾" } else { "▸" },
@@ -761,8 +766,10 @@ impl Player {
                             let f = &tab.items[*idx];
                             let active = self.media.path == *f;
                             let id = format!("file:{idx}");
-                            if active || b.hot == id {
-                                b.bg([x, y, w, h], if active { b.active } else { b.hover }, 9.)
+                            let glow = b.glow(&id);
+                            if active || glow > 0. {
+                                let lit = motion::mix(b.hover & !255, b.hover, glow);
+                                b.bg([x, y, w, h], if active { b.active } else { lit }, 9.)
                             }
                             let mut start = x + 7.;
                             let preview = self.cache.get(f);

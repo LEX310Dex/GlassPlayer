@@ -81,6 +81,11 @@ pub struct Ui {
     pub full: bool,
     pub borderless: bool,
     pub mini: Option<mini::Mini>,
+    pub motion: motion::Motion,
+    /// Whether Windows shows animations.
+    pub animated: bool,
+    /// The panel that is open, or the last one while it goes away.
+    pub shown: String,
     pub mini_last: Option<windows_sys::Win32::Foundation::RECT>,
     /// Asked for in fullscreen, which has to end first.
     pub mini_next: bool,
@@ -216,6 +221,9 @@ pub struct Paint<'a> {
     pub hits: Vec<Hit>,
     pub clip: Rect,
     pub hot: &'a str,
+    pub motion: &'a motion::Motion,
+    /// Where the logo of the start screen is.
+    pub logo: Option<Rect>,
     pub sprites: &'a HashMap<String, Pic>,
     pub dark: bool,
     pub fg: u32,
@@ -238,6 +246,8 @@ impl<'a> Paint<'a> {
             hits: vec![],
             clip: [0., 0., s.w, s.h],
             hot: &s.hover,
+            motion: &s.motion,
+            logo: None,
             sprites: &s.sprites,
             dark,
             fg: if dark { 0xf3f5f4 } else { 0x181f1e },
@@ -265,6 +275,49 @@ impl<'a> Paint<'a> {
         self.clip = old;
         let inner = std::mem::replace(&mut self.root, outer);
         self.add(inner)
+    }
+    /// Draws something that is partly there, a little beside its place. The pointer finds it where
+    /// it will be, and only while it is `live`.
+    pub fn fade<R>(
+        &mut self,
+        t: f32,
+        [dx, dy]: [f32; 2],
+        live: bool,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let hits = self.hits.len();
+        let result = if t < 1. {
+            let layer = div()
+                .absolute()
+                .size_full()
+                .left(px(dx * (1. - t)))
+                .top(px(dy * (1. - t)))
+                .opacity(t);
+            let outer = std::mem::replace(&mut self.root, layer);
+            let result = f(self);
+            let inner = std::mem::replace(&mut self.root, outer);
+            self.add(inner);
+            result
+        } else {
+            f(self)
+        };
+        if !live {
+            self.hits.truncate(hits)
+        }
+        result
+    }
+    pub fn glow(&self, id: &str) -> f32 {
+        self.motion.glow(id, self.hot == id)
+    }
+    /// Play and pause, one turning into the other.
+    fn play_icon(&mut self, r: Rect, playing: bool) {
+        let t = self.motion.switch("playing", playing);
+        for (t, id) in [(1. - t, "playd"), (t, "paused")] {
+            if t > 0. {
+                let sprites = self.sprites;
+                self.fade(t, [0., 0.], true, |b| b.pic(r, &sprites[id], 0., false))
+            }
+        }
     }
     fn local(&self, [x, y, w, h]: Rect) -> Rect {
         [x - self.clip[0], y - self.clip[1], w, h]
@@ -367,17 +420,9 @@ impl<'a> Paint<'a> {
         self.add(d.child(div().min_w(px(0.)).text_ellipsis().child(s.into())))
     }
     pub fn btn(&mut self, r: Rect, id: &str, t: impl Into<String>, on: bool) {
-        self.bg(
-            r,
-            if on {
-                self.active
-            } else if self.hot == id {
-                self.rail
-            } else {
-                self.hover
-            },
-            7.,
-        );
+        let rest = motion::mix(self.hover, self.rail, self.glow(id));
+        let chosen = self.motion.switch(id, on);
+        self.bg(r, motion::mix(rest, self.active, chosen), 7.);
         self.text(
             [r[0] + 3., r[1], r[2] - 6., r[3]],
             t,
@@ -390,15 +435,17 @@ impl<'a> Paint<'a> {
     }
     pub fn tool(&mut self, [x, y, w, h]: Rect, id: &str, icon: &str, on: bool, tip: &str) {
         let r = [x, y, w, h];
-        if on || self.hot == id {
+        let glow = self.glow(id);
+        let chosen = self.motion.switch(id, on);
+        if glow > 0. || chosen > 0. {
+            let lit = if id == "quit" { 0xd93b48ff } else { self.hover };
+            let color = motion::mix(lit & !255, lit, glow);
             self.bg(
                 r,
-                if id == "quit" {
-                    0xd93b48ff
-                } else if on {
-                    self.active
+                if chosen > 0. {
+                    motion::mix(color, self.active, chosen)
                 } else {
-                    self.hover
+                    color
                 },
                 if w == CAPTION { 0. } else { 8. },
             )
@@ -409,6 +456,11 @@ impl<'a> Paint<'a> {
             23.
         } else {
             19.
+        };
+        let size = if w == CAPTION {
+            size
+        } else {
+            size + glow * 1.2
         };
         self.icon(
             [x + (w - size) / 2., y + (h - size) / 2., size, size],
@@ -422,8 +474,9 @@ impl<'a> Paint<'a> {
         let cy = y + h / 2.;
         self.bg([x, cy - 1.8, w, 3.6], self.rail, 2.);
         self.bg([x, cy - 1.8, v, 3.6], alpha(self.accent, 255), 2.);
-        if id != "seek" || self.hot == id {
-            let radius = if self.hot == id { 6. } else { 5. };
+        let glow = self.glow(id);
+        let radius = if id == "seek" { 6. * glow } else { 5. + glow };
+        if radius > 0. {
             self.bg(
                 [x + v - radius, cy - radius, radius * 2., radius * 2.],
                 alpha(self.accent, 255),
@@ -456,6 +509,9 @@ impl Player {
         };
         let s = &mut self.ui;
         let p = &self.lib.prefs;
+        if s.shown != s.panel && !s.panel.is_empty() {
+            s.shown = s.panel.clone()
+        }
         if s.sprites.is_empty() {
             s.sprites = sprites();
             let weak = cx.weak_entity();
@@ -514,9 +570,9 @@ impl Player {
             p["panelSizes"][k][d].as_f64().map_or(default, |v| v as f32)
         };
         let side = size(
-            &s.panel,
+            &s.shown,
             "width",
-            if s.panel == "queue" || s.panel == "settings" {
+            if s.shown == "queue" || s.shown == "settings" {
                 30. * fs
             } else {
                 26. * fs
@@ -536,7 +592,7 @@ impl Player {
             s.w - 13. - side,
             inset + 13.,
             side,
-            size(&s.panel, "height", height).clamp(214., height.max(214.)),
+            size(&s.shown, "height", height).clamp(214., height.max(214.)),
         ];
         let card = size("info", "width", 372.).clamp(
             246.,
@@ -621,13 +677,7 @@ impl Player {
         if !playing {
             b.bg([0., 0., w, h], shade, 0.);
             let t = if fixed { 60. } else { 12. };
-            let width = w
-                - 24.
-                - if s.panel.is_empty() {
-                    0.
-                } else {
-                    s.side[2] + 12.
-                };
+            let width = w - 24. - (s.side[2] + 12.) * b.motion.switch("panel", !s.panel.is_empty());
             let height = h - t - 100.;
             let cx = 12. + width / 2.;
             let cy = t + height / 2.;
@@ -642,15 +692,13 @@ impl Player {
             );
             b.icon(r, "waves", false);
             let edge = (height * 0.25).clamp(70., 122.);
-            b.icon([cx - edge / 2., cy - edge + 8., edge, edge], "brand", false);
+            let logo = [cx - edge / 2., cy - edge + 8., edge, edge];
+            b.logo = Some(logo);
+            b.icon(logo, "brand", false);
             let btn = [cx - 79., cy + 30., 158., 43.];
             b.bg(
                 btn,
-                if s.hover == "open" {
-                    0x83f2bfff
-                } else {
-                    0x64e5aeff
-                },
+                motion::mix(0x64e5aeff, 0x83f2bfff, b.glow("open")),
                 11.,
             );
             b.pic(
@@ -677,13 +725,22 @@ impl Player {
                 false,
             );
         }
-        if !s.visible() {
-            return;
+        let t = b.motion.switch("bar", s.visible());
+        if t > 0. {
+            b.fade(t, [0., 0.], s.visible(), |b| {
+                if s.mini.is_some() {
+                    self.mini_bar(b)
+                } else {
+                    self.bottom_bar(b, shade)
+                }
+            })
         }
-        if s.mini.is_some() {
-            self.mini_bar(b);
-            return;
-        }
+    }
+    fn bottom_bar(&self, b: &mut Paint, shade: u32) {
+        let s = &self.ui;
+        let p = &self.lib.prefs;
+        let m = &self.media;
+        let (w, h) = (s.w, s.h);
         let bar = h - 88.;
         let y = bar + 50.;
         b.bg(
@@ -774,17 +831,11 @@ impl Player {
                 tip,
             )
         }
-        let r = if s.hover == "play" { 24. } else { 23. };
+        let r = 23. + b.glow("play");
         b.bg([center - r, y - r, r * 2., r * 2.], alpha(MINT, 255), r);
-        b.pic(
+        b.play_icon(
             [center - 12., y - 12., 24., 24.],
-            &s.sprites[if m.loaded && !m.paused && !m.ended {
-                "paused"
-            } else {
-                "playd"
-            }],
-            0.,
-            false,
+            m.loaded && !m.paused && !m.ended,
         );
         b.zone(
             [center - r, y - r, 2. * r, 2. * r],
@@ -870,17 +921,11 @@ impl Player {
             true,
         );
         let (cx, cy) = (w / 2., h / 2.);
-        let r = if s.hover == "play" { 24. } else { 22. };
+        let r = 22. + b.glow("play") * 1.5;
         b.bg([cx - r, cy - r, r * 2., r * 2.], alpha(MINT, 255), r);
-        b.pic(
+        b.play_icon(
             [cx - 11., cy - 11., 22., 22.],
-            &s.sprites[if m.loaded && !m.paused && !m.ended {
-                "paused"
-            } else {
-                "playd"
-            }],
-            0.,
-            false,
+            m.loaded && !m.paused && !m.ended,
         );
         b.zone([cx - r, cy - r, r * 2., r * 2.], "play", "");
         b.slider(
@@ -892,9 +937,14 @@ impl Player {
     fn top_bar(&self, b: &mut Paint) {
         let s = &self.ui;
         let fixed = self.lib.prefs["fixedTop"] == true && !s.borderless;
-        if s.mini.is_some() || !s.top && (s.full || !fixed) {
-            return;
+        let on = s.mini.is_none() && (s.top || fixed && !s.full);
+        let t = b.motion.switch("top", on);
+        if t > 0. && s.mini.is_none() {
+            b.fade(t, [0., -10.], on, |b| self.top_buttons(b, fixed))
         }
+    }
+    fn top_buttons(&self, b: &mut Paint, fixed: bool) {
+        let s = &self.ui;
         let bar = [0., 0., s.w, 48.];
         b.bg(
             bar,
@@ -993,7 +1043,45 @@ pub fn mode_name(mode: usize) -> &'static str {
 }
 
 impl Player {
+    /// The logo comes first, where the start screen has it, and the rest comes up around it. All of
+    /// it already works underneath.
+    fn splash(&self, b: &mut Paint) {
+        let (Some((logo, reveal)), Some([x, y, w, h])) = (b.motion.splash(), b.logo) else {
+            return;
+        };
+        let base = b.base;
+        let all = b.clip;
+        b.fade(1. - reveal, [0., 0.], true, |b| {
+            b.bg(all, alpha(base, 255), 0.);
+            if logo > 0. {
+                let small = (1. - logo) * 0.06;
+                let r = [
+                    x + w * small,
+                    y + h * small,
+                    w * (1. - 2. * small),
+                    h * (1. - 2. * small),
+                ];
+                b.fade(logo, [0., 0.], true, |b| b.icon(r, "brand", false))
+            }
+        })
+    }
     fn floating(&self, b: &mut Paint) {
+        let s = &self.ui;
+        let (key, dy) = if s.confirm.is_some() {
+            ("confirm".to_owned(), 8.)
+        } else if s.popup.is_some() {
+            ("popup".to_owned(), -6.)
+        } else if let Some((note, _)) = &s.note {
+            (format!("note:{note}"), 8.)
+        } else if s.tip_show && s.drag.is_none() {
+            (format!("tip:{}", s.hover), 3.)
+        } else {
+            return;
+        };
+        let t = b.motion.enter(&key);
+        b.fade(t, [0., dy], true, |b| self.floating_now(b))
+    }
+    fn floating_now(&self, b: &mut Paint) {
         let s = &self.ui;
         if let Some((id, lines)) = &s.confirm {
             let w = if lines.len() > 2 { 518. } else { 470. };
@@ -1046,8 +1134,10 @@ impl Player {
             for (j, (id, t)) in p.choices.iter().enumerate().skip(p.offset).take(count) {
                 let r = [x + 6., y + 6. + (j - p.offset) as f32 * 32., w - 12., 31.];
                 let on = *id == p.selected;
-                if p.cursor.map_or(b.hot == id, |i| i == j) || on {
-                    b.bg(r, if on { b.active } else { b.hover }, 7.)
+                let glow = b.motion.glow(id, p.cursor.map_or(b.hot == id, |i| i == j));
+                if glow > 0. || on {
+                    let lit = motion::mix(b.hover & !255, b.hover, glow);
+                    b.bg(r, if on { b.active } else { lit }, 7.)
                 }
                 b.text(
                     [r[0] + 10., r[1], w - 32., r[3]],
@@ -1124,23 +1214,33 @@ impl Render for Player {
             }
             self.ui.reveal = false;
         }
+        let on = self.ui.animated && self.lib.prefs["animations"] == true;
+        self.ui.motion.begin(on, Instant::now());
         let mut b = Paint::new(self);
         b.zone([0., 0., self.ui.w, self.ui.h], "video", "");
         self.bars(&mut b);
-        let card_limit = if self.ui.info && self.media.loaded {
-            self.card(&mut b)
+        let on = self.ui.info && self.media.loaded;
+        let t = b.motion.switch("info", on);
+        let card_limit = if t > 0. && self.media.loaded {
+            b.fade(t, [-14., 0.], on, |b| self.card(b))
         } else {
             0.
         };
-        let (limit, request) = if !self.ui.panel.is_empty() {
-            self.side(&mut b)
+        let on = !self.ui.panel.is_empty();
+        let t = b.motion.switch("panel", on);
+        let (limit, request) = if t > 0. && self.ui.mini.is_none() {
+            b.fade(t, [14., 0.], on, |b| self.side(b))
         } else {
             (0., None)
         };
         self.top_bar(&mut b);
         self.floating(&mut b);
+        self.splash(&mut b);
         let hits = b.hits;
         let body = b.root;
+        if self.ui.motion.end() {
+            w.request_animation_frame()
+        }
         if let Some(f) = request
             && !self.busy
             && self.media.waiting.is_none()

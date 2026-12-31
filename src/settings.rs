@@ -198,24 +198,16 @@ impl Player {
                         "menu" => sys.menu,
                         _ => p[k] == true,
                     };
+                    let t = b.motion.switch(&format!("toggle:{k}"), enabled);
                     b.bg(
                         [x + w - 38., y + size / 2. - 10., 38., 20.],
-                        if enabled {
-                            alpha(b.accent, 255)
-                        } else {
-                            b.rail
-                        },
+                        motion::mix(b.rail, alpha(b.accent, 255), t),
                         10.,
                     );
                     b.bg(
-                        [
-                            x + w - if enabled { 18. } else { 36. },
-                            y + size / 2. - 8.,
-                            16.,
-                            16.,
-                        ],
-                        if b.dark && enabled {
-                            0x102b22ff
+                        [x + w - 36. + 18. * t, y + size / 2. - 8., 16., 16.],
+                        if b.dark {
+                            motion::mix(0xffffffff, 0x102b22ff, t)
                         } else {
                             0xffffffff
                         },
@@ -337,6 +329,7 @@ impl Player {
                         ""
                     ),
                     ("toggle", l!("Dark Mode", "深色模式"), "dark"),
+                    ("toggle", l!("Animations", "动画效果"), "animations"),
                     ("choice", l!("Font", "界面字体"), "font"),
                     ("slider", l!("Text Size", "文字大小"), "size"),
                     ("title", l!("Glass Effects", "玻璃效果"), ""),
