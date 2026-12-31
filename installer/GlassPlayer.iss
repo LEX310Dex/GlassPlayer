@@ -54,7 +54,7 @@ Source: "{#Payload}libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}libvapoursynth.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}libvapoursynthfilters.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#Payload}README.en.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#Payload}README.zh-CN.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Payload}THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}assets\GlassPlayer.jpg"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "{#Payload}assets\app.png"; DestDir: "{app}\assets"; Flags: ignoreversion

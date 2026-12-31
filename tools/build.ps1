@@ -30,7 +30,7 @@ Copy-Item runtime/libmpv-2.dll,thumb/target/release/GlassThumb.dll,runtime/vapou
 $files=@('GlassPlayer.exe','GlassThumb.dll','GlassVFG.dll','libmpv-2.dll','libvapoursynth.dll','libvapoursynthfilters.dll')
 foreach($name in $files){Copy-Item -LiteralPath "target/release/$name" -Destination target/installer-1.1.0}
 Copy-Item -LiteralPath 'THIRD-PARTY.md' -Destination target/installer-1.1.0
-foreach($doc in 'README.md','README.en.md'){
+foreach($doc in 'README.md','README.zh-CN.md'){
     if(Test-Path -LiteralPath $doc -PathType Leaf){
         Copy-Item -LiteralPath $doc -Destination target/installer-1.1.0
     }

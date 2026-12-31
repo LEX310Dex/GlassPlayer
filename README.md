@@ -3,243 +3,285 @@
 </p>
 <h1 align="center">GlassPlayer</h1>
 <p align="center">
-  用 Rust 编写的 Windows 本地视频播放器，采用 <strong><a href="https://github.com/gelenmedya/rf-gpui">GPUI 原生界面</a></strong> 和 libmpv 播放引擎<br>
-  支持实时玻璃界面、硬件解码、原生 HDR 输出与 Dolby Vision 色调映射<br>可选 NVIDIA RTX 超分辨率、视频 HDR，支持 NVIDIA VFG、RIFE 和 CPU MVTools 三种插帧引擎
+  A local video player for Windows, written in Rust with a <strong><a href="https://github.com/gelenmedya/rf-gpui">native GPUI interface</a></strong> and the libmpv playback engine<br>
+  Featuring real-time glass effects, hardware decoding, native HDR output, and Dolby Vision tone mapping<br>
+  Optional NVIDIA RTX Video Super Resolution and RTX Video HDR, with frame interpolation via NVIDIA VFG, RIFE, or CPU MVTools
 </p>
 <p align="center">
-  <strong>简体中文</strong> · <a href="./README.en.md">English</a>
+  <a href="./README.zh-CN.md">简体中文（原版说明）</a> · <strong>English</strong>
 </p>
 <p align="center">
-  <a href="#播放列表">播放列表</a> ·
-  <a href="#玻璃效果">玻璃效果</a> ·
-  <a href="#画面与色彩">画面与色彩</a> ·
-  <a href="#视频插帧">视频插帧</a> ·
-  <a href="#快捷键">快捷键</a> ·
-  <a href="#从源码构建">从源码构建</a>
+  <a href="#playlists">Playlists</a> ·
+  <a href="#glass-effects">Glass Effects</a> ·
+  <a href="#video-and-color">Video and Color</a> ·
+  <a href="#frame-interpolation">Frame Interpolation</a> ·
+  <a href="#keyboard-shortcuts">Keyboard Shortcuts</a> ·
+  <a href="#building-from-source">Building from Source</a>
 </p>
 
-![GlassPlayer 深色模式，窗口内正在播放晨光中的湖面与帆船，底部为薄荷绿播放控制栏](docs/images/playback.webp)
+![GlassPlayer in dark mode, playing a video of a sailboat on a lake in the morning light, with mint-green playback controls along the bottom](docs/images/playback.webp)
 
-把视频或整季剧集拖进窗口，单击画面立即暂停或继续播放，双击切换全屏。将鼠标移到屏幕底边可唤出控制栏，按 **Esc** 退出。中途关掉播放器也没关系，GlassPlayer 会记住每个文件的进度，以及窗口上次的大小和位置。
+Drop a video or an entire season into the window. Single-click the video to pause or resume playback, or double-click to toggle fullscreen. In fullscreen, move the pointer to the bottom edge of the screen to reveal the playback controls, and press **Esc** to exit. You can close the player halfway through a video: GlassPlayer remembers your playback position for each file, along with the window’s last size and position.
 
-## 项目初衷
+## English Edition
 
->以图片查看器为例，市面上始终没有一款真正让我满意的软件。
-开源软件往往对 AVIF、JXL 等新一代图像格式的支持不够完善，尤其缺乏对 HDR 显示特性的完整支持。同时，部分软件在界面设计、交互细节和动画流畅度上也不尽如人意，还堆砌了许多日常高频使用中并不需要的功能。
-另一方面，一些闭源商业软件虽然具备不错的 HDR 显示能力，却让我难以接受其封闭的生态和收费模式。
-因此，我决定尝试使用 Rust，从零开始重新打造一系列自己高频使用的软件。
-我的理念很简单：不追求大而全，不盲目堆砌功能，只保留真正高频、实用的核心需求。 把更多精力放在性能、交互、视觉设计和细节打磨上。
-我希望做出来的软件足够简洁、足够流畅、足够美观。
-少一些不必要的功能，多一些恰到好处的体验。
+This is a modified version of [GlassPlayer 1.1.0](https://github.com/Evelynn226/GlassPlayer) by [Evelynn226](https://github.com/Evelynn226), who made the player itself: the glass interface, the playback engine, HDR and frame interpolation. [LEX310Dex](https://github.com/LEX310Dex) translated it and made the changes below in December 2026. It has the same licence, [GPL-3.0](LICENSE).
 
-> 喜欢Glass项目的朋友，恳请帮忙右上角点个Star，感谢🙏
+| | GlassPlayer 1.1.0 | English edition |
+| --- | --- | --- |
+| **Language** | Chinese only | English everywhere: menus, settings, tooltips, dialogs, errors and the File Explorer menu |
+| **Pop-out window** | None | Press **P** and the video floats above your other apps |
+| **Opening a video** | A built-in file browser with Back, This PC, Up, System and Browse | One button, then the file window you already know |
+| **File managers that replace the Windows dialog** | The dialog was ended after 6 seconds | Works |
+| **Settings and window buttons** | Hidden until the pointer reaches the top edge | Always visible, with a labelled **Settings** button |
+| **Toolbar in fullscreen** | Never shown | Shown at the top edge, with Exit Fullscreen and Close |
+| **Playlist toolbar** | Up to four buttons and always a tab | **Add Videos**, **Add Folder** and a menu. Tabs appear with the second list |
+| **First start** | An empty playlist beside the start screen | One button: **Open Video** |
 
-### 🎉欢迎搭配最优雅的图片查看器使用 [GlassImage](https://github.com/Evelynn226/GlassImage)
+![The playlist beside a playing video. The toolbar at the top has a labelled Settings button, and all video controls are together at the bottom.](docs/images/english/playlist.webp)
 
+### Pop-out window
 
-## 开始使用
+<img src="docs/images/english/pop-out.webp" width="480" alt="The pop-out window with play and pause in the middle, a seek bar below, and buttons to go back, mute and close.">
 
-1. 从 [Releases](https://github.com/Evelynn226/GlassPlayer/releases) 获取安装程序。
-2. 选择当前账户可写的安装目录，例如 `D:\GlassPlayer`。安装无需管理员权限，也无需额外安装编解码器包。从旧版升级时，请先关闭播放器，选择原安装目录覆盖安装，即可保留设置、播放列表、历史记录和已下载的 VFG 组件。
-3. 按 **Ctrl + O** 打开视频，也可以拖入文件或文件夹。按 **T** 切换音轨、选择字幕或加载本地字幕。
+Press **P**, or the button beside fullscreen. The player becomes a small window in the corner, in the shape of the video and above all others. Drag it by the picture and resize it at its edges. The controls show while the pointer is over it. **Esc**, **P** or a double-click brings the player back to where it was, also when it was maximized. Its Close button closes the player.
 
-支持 Windows 10 2004（内部版本 19041）及以上的 x64 系统，推荐 Windows 11。从 **1.0.0** 起，GlassPlayer 不再依赖 WebView2 运行时。建议使用近期显卡驱动。普通播放无需 NVIDIA 显卡。
-> GlassPlayer 目前仅在配备 NVIDIA 显卡的电脑上测试过。其他平台如遇问题，欢迎反馈到 [Issues](https://github.com/Evelynn226/GlassPlayer/issues)。
+### One button to open a video
 
-## 播放列表
+![The start screen with a single Open Video button.](docs/images/english/start.webp)
 
-启动时默认显示播放列表。右下角的 **历史（H）** 和 **列表（L）** 可以随时切换。在「设置 → 外观」可以把启动页改成播放历史，也可以固定顶部工具栏。默认将鼠标移到窗口顶部才会显示工具栏。
+### Smaller changes
 
-点「添加视频」将文件追加到当前列表，或点「添加文件夹」为整部剧建立一个标签。也可以一次勾选多个文件夹，每个文件夹单独建一个标签。扫描在后台进行，列表会显示已找到的视频数量，随时可以取消。点季名可以逐层展开或收起子文件夹。折叠状态会保留，连播顺序不受影响。下方的细线表示观看进度，「上次」标出最近播放的视频。
+- Text wraps between words, and columns and tooltips are sized for Latin text.
+- With several subtitle languages in a file, English is chosen before others. It was Chinese.
+- Settings from GlassPlayer 1.1.0 are kept. The toolbar is switched to always visible once, and you can hide it again under **Settings → Look → Top Toolbar**.
+- Two more tests cover the wrapping of text and the size of the pop-out.
 
-右键点击视频，或点击条目上的「⋯」可在新窗口打开。从资源管理器打开视频也默认使用新窗口，可在「设置 → 系统 → 外部视频打开方式」改为「当前窗口」。重新启动后会恢复上次使用的倍速。
+### Good to know
 
-![深色播放列表，山与湖、旅行日记和短片分为独立标签，六段视频配有缩略图、时长和编码信息](docs/images/playlist.webp)
+- There is no installer of this edition yet. [Build it from source](#building-from-source). The setup wizard in `installer/` is still in Chinese.
+- The update check still looks at the original project. Its releases do not have these changes.
+- This edition has been tried on Windows 11 with Intel Iris Xe graphics. The NVIDIA features are unchanged and were not tried here.
 
-- **找片段。** 打开「缩略图」就能按画面找视频。列表会按需读取时长、分辨率、帧率、编码和文件大小。关闭标签会从列表移除这个文件夹，磁盘上的文件会保留。
-- **接着看。** 按 **H** 打开历史记录。进度按文件路径保存，移动或重命名后会视为新文件。距离开头或结尾不足约 2 秒时从头播放。
-- **换播放顺序。** 点击底栏的播放模式按钮，可在顺序播放、列表循环、单个循环和随机播放之间切换。
+## Why the Author Built It
 
-播放时，右侧面板浮在视频上方，打开或关闭面板不会挤压画面。按 **I** 打开信息卡。拖动信息卡右下角或右侧面板左下角可以同时调整宽高，也可以只拖内侧边缘或底边。双击拖动区域可恢复默认尺寸。信息卡、播放列表、设置、历史、音轨和字幕、文件浏览分别记住上次调整的大小。
+> Take image viewers, for example: I’ve never found one I was completely happy with. Open-source viewers often have incomplete support for newer formats like AVIF and JXL, and full HDR display support is especially hard to find. Some also fall short in interface design, interaction details, or animation smoothness, while packing in features I rarely need.
+>
+> Some closed-source commercial apps handle HDR well, but their closed ecosystems and pricing models don’t work for me. So I decided to use Rust to rebuild a few of the apps I use most, from scratch.
+>
+> The idea is simple: keep the features I actually use, rather than trying to do everything. That leaves more time for performance, responsive interactions, visual design, and the small details that make an app feel good to use.
+>
+> I want these apps to be simple, smooth, and good-looking. Fewer features I don’t need, more care in the ones I use every day.
 
-## 玻璃效果
+> If you enjoy the Glass projects, please give this repository a star in the top right. Thank you! 🙏
 
-GlassPlayer 使用 RustyFiles 的 GPUI 分支 [rf-gpui](https://github.com/gelenmedya/rf-gpui) 绘制播放控制栏、播放列表、设置和视频信息卡。[rf-glass](https://github.com/gelenmedya/rustyfiles/tree/63fc05072b71a05a74ba8441cfd3857201500262/crates/rf-glass) 实时渲染窗口背后的桌面。视频由 libmpv 在独立的 D3D11 窗口中绘制，调节玻璃的饱和度或色调浓度不会改变影片颜色。宽高比不同时会保留黑边，画面不会被拉伸或裁切。
+### 🎉 Try [GlassImage](https://github.com/Evelynn226/GlassImage), an elegant image viewer that pairs well with GlassPlayer.
 
-![浅色主题下的蓝色湖景，右侧设置面板可以切换主题、字体和字号，并调节四项玻璃参数](docs/images/appearance.webp)
+## Getting Started
 
-按 **Ctrl + ,** 打开设置，在「外观」选择深色或浅色模式、系统字体和字号。上图使用磨砂度 **52**、折射度 **80**、饱和度 **69**、色调浓度 **48**。
+1. [Build this edition from source](#building-from-source), or download the original, in Chinese, from [its releases](https://github.com/Evelynn226/GlassPlayer/releases).
+2. With the installer, choose a folder your account can write to, such as `D:\GlassPlayer`. You don’t need administrator privileges or a separate codec pack. If you’re upgrading from an earlier version, close the player first, then install over the existing copy in the same folder. This preserves your settings, playlists, playback history, and downloaded VFG components.
+3. Press **Ctrl + O** to open a video, or drag files or folders into the window. Press **T** to switch audio tracks, select subtitles, or load a local subtitle file.
 
-| 想要的效果 | 建议调整 |
+GlassPlayer supports Windows 10 version 2004 (build 19041) or later on x64. Windows 11 and a recent graphics driver are recommended. As of **1.0.0**, GlassPlayer no longer requires the WebView2 Runtime. You don’t need an NVIDIA GPU for standard playback.
+
+> GlassPlayer has only been tested on PCs with NVIDIA GPUs so far. If you encounter a problem on another setup, please report it in [Issues](https://github.com/Evelynn226/GlassPlayer/issues).
+
+## Playlists
+
+GlassPlayer opens to the playlist when there is something in it. Use **History (H)** and **Playlist (L)** in the lower-right corner to switch between them at any time. Under **Settings → Appearance**, you can make playback history the startup view or hide the top toolbar until you move the pointer to the top of the window.
+
+Click **Add Videos** to append files to the current playlist, or **Add Folder** to create a tab for an entire series. You can select multiple folders at once; each gets its own tab. Scanning runs in the background, and the playlist shows how many videos have been found so far. You can cancel at any time. Click a season name to expand or collapse its nested folders. GlassPlayer remembers which folders are collapsed without changing the playback order. The thin bar below each entry shows your progress, and **Last Played** marks the most recently played video.
+
+To open a video in a new window, right-click it or click **⋯** on its entry. Videos opened from File Explorer also open in a new window by default. To change this, go to **Settings → System → Open External Videos** and select **Current Window**. GlassPlayer restores your last playback speed when it restarts.
+
+![Dark-mode playlist with separate tabs for Mountains and Lakes, Travel Diary, and Short Clips, showing six videos with thumbnails, durations, and codec information](docs/images/playlist.webp)
+
+- **Find a clip.** Choose **Show Thumbnails** in the **⋯** menu to find videos by their previews. The playlist reads duration, resolution, frame rate, codec, and file size as needed. Closing a tab removes the folder from the playlist without deleting any files from disk.
+- **Pick up where you left off.** Press **H** to open playback history. Progress is saved by file path, so moving or renaming a file makes it count as a new file. If the saved position is within about two seconds of either the beginning or the end, playback starts from the beginning.
+- **Change the playback order.** Use the playback mode button on the bottom bar to switch between sequential playback, repeat playlist, repeat one, and shuffle.
+
+During playback, the right-side panel overlays the video, so opening or closing it doesn’t resize the picture. Press **I** to open the video info card. Drag the card’s lower-right corner or the right-side panel’s lower-left corner to resize both dimensions at once. To adjust just one dimension, drag the inner edge or the bottom edge. Double-click a resize handle to restore the default size. The video info card, playlist, settings, history, and audio and subtitle panel each remember their own size.
+
+## Glass Effects
+
+GlassPlayer uses [rf-gpui](https://github.com/gelenmedya/rf-gpui), the RustyFiles fork of GPUI, to draw the playback controls, playlist, settings, and video info card. [rf-glass](https://github.com/gelenmedya/rustyfiles/tree/63fc05072b71a05a74ba8441cfd3857201500262/crates/rf-glass) renders the desktop behind the window in real time. libmpv renders the video in a separate D3D11 window, so changing the glass saturation or tint intensity won’t affect the video’s colors. When the aspect ratios don’t match, black bars preserve the original picture without stretching or cropping it.
+
+![A blue lake scene in light mode, with the settings panel on the right showing theme, font, font size, and four glass effect controls](docs/images/appearance.webp)
+
+Press **Ctrl + ,** to open Settings. Under **Appearance**, choose a dark or light theme, a system font, and a font size. The screenshot above uses **52** for blur, **80** for refraction, **69** for saturation, and **48** for tint intensity.
+
+| What you want | What to adjust |
 | --- | --- |
-| 减少桌面文字对列表的干扰 | 提高磨砂度，适当提高色调浓度 |
-| 让壁纸的色彩更明显 | 降低色调浓度，提高饱和度 |
-| 加强玻璃边缘的弯折感 | 提高折射度 |
-| 单独调整视频信息卡的背景 | 拖动「信息卡浓度」（0–100，默认 50）。数值越高，透出的画面越少 |
-| 使用纯色背景 | 关闭「rf-glass」，停止玻璃背景的桌面捕获 |
+| Make desktop text less distracting behind the playlist | Increase blur and raise tint intensity slightly |
+| Bring out the wallpaper’s colors | Lower tint intensity and increase saturation |
+| Make the edges of the glass look more refracted | Increase refraction |
+| Adjust the video info card’s background independently | Adjust **Info Card Opacity** (0–100, default 50). Higher values show less of the video behind the card |
+| Use a solid background | Turn off **rf-glass** to stop capturing the desktop for the glass background |
 
-最大化窗口时，标题栏和播放控制栏使用半透明亚克力效果。还原窗口后，边缘会恢复你设置的折射度。
+When the window is maximized, the title bar and playback controls use a translucent acrylic effect. Restoring the window brings back your chosen edge refraction.
 
-在「设置 → 外观」开启「无边框模式」后，播放时移出鼠标或静止约 2 秒，控制栏会自动隐藏。再次移动鼠标即可唤出。此选项默认关闭。
+Enable **Borderless Mode** under **Settings → Appearance** to hide the controls during playback when the pointer leaves the window or stays still for about two seconds. Move the pointer again to bring them back. This option is off by default.
 
-## 跳转与倍速
+## Seeking and Playback Speed
 
-**快速找场景，精确看细节。** 默认点击进度条会先跳到附近的关键帧，若与目标时间相差超过 1.5 秒，播放器会自动精确定位。按 **← / →** 会精确后退或前进 5 秒。遇到关键帧相隔很远的视频，按住 **Shift** 再点击进度条即可按时间定位。按住 **Shift** 再按方向键则临时使用快速定位。
+**Find scenes quickly or seek to an exact moment.** By default, clicking the seek bar first jumps to a nearby keyframe. If that lands more than 1.5 seconds from the target time, the player automatically performs an exact seek. Press **← / →** to seek backward or forward by exactly five seconds. If the video has widely spaced keyframes, hold **Shift** and click the seek bar to seek directly to the target time. Holding **Shift** while pressing an arrow key temporarily switches to fast seeking instead.
 
-按住鼠标左键拖动进度条，画面会跟随拖动位置更新，松开后从选定位置继续。**Ctrl + ← / →** 默认后退或前进 30 秒。可以在「设置 → 跳转」分别设置普通方向键和 Ctrl 组合键的前进、后退秒数（1–600 秒）。例如，看课程时可以把后退设为 3 秒，前进设为 15 秒。
+Drag the seek bar with the left mouse button held down to preview the video as you scrub. Release the mouse button to jump to that position. **Ctrl + ← / →** jumps backward or forward by 30 seconds by default. Under **Settings → Seeking**, you can set all four intervals independently, from 1 to 600 seconds. For example, when watching a course, you might set backward seeking to 3 seconds and forward seeking to 15 seconds.
 
-**为常用速度分配按键。** 在「设置 → 倍速 → 固定倍速」添加 **0.25×–4×** 的任意倍速，步进为 0.01。点击右侧按钮录入组合键，按 **Esc** 取消，按 **Delete** 清除。播放时启用音调校正。默认按 **V** 在原速和 2× 之间切换。
+**Assign shortcuts to your favorite speeds.** Under **Settings → Playback Speed → Preset Speeds**, add any speed from **0.25× to 4×** in increments of 0.01. Click the button on the right to record a shortcut, press **Esc** to cancel, or press **Delete** to clear it. Pitch correction is enabled during playback. By default, **V** toggles between normal speed and 2×.
 
-## 画面与色彩
+## Video and Color
 
-按 **I** 打开左上角的视频信息卡。卡片的磨砂背景从下方视频画面取色，展开「更多参数」可查看音视频参数和滤镜。想确认硬解是否生效，可以查看「解码器」。想了解插帧效果，可以对比「源帧率」与「当前帧率」。
+Press **I** to open the video info card in the upper-left corner. Its frosted background picks up colors from the video behind it. Expand **More Details** to see audio and video parameters and active filters. Check **Decoder** to verify that hardware decoding is active, or compare **Source Frame Rate** with **Current Frame Rate** to see the effect of frame interpolation.
 
 <p align="center">
-  <img src="docs/images/info.webp" width="760" alt="视频信息卡局部，显示源帧率、当前帧率、显示输出、D3D11 硬解与丢帧数">
+  <img src="docs/images/info.webp" width="760" alt="Close-up of the video info card showing source and current frame rates, display output, D3D11 hardware decoding, and dropped frames">
 </p>
 
-「当前帧率」根据滤镜输出时间戳和播放速度估算。实际显示还受丢帧、屏幕刷新率和系统合成影响。
+**Current Frame Rate** is estimated from filter output timestamps and playback speed. What actually appears on screen also depends on dropped frames, display refresh rate, and system compositing.
 
-### 支持格式
+### Supported Formats
 
-| 类型 | 支持示例 |
+| Type | Supported examples |
 | --- | --- |
-| 常用封装 | MP4、MKV、WebM、MOV、M4V、AVI、FLV、WMV、TS、M2TS、MPEG、VOB、OGV、RMVB |
-| 视频编码 | H.264 / AVC、H.265 / HEVC、VP8、VP9、AV1 |
-| 外挂字幕 | SRT、ASS、SSA、VTT、SUB、IDX、SUP，可自动查找同名字幕或直接拖入 |
+| Common containers | MP4, MKV, WebM, MOV, M4V, AVI, FLV, WMV, TS, M2TS, MPEG, VOB, OGV, RMVB |
+| Video codecs | H.264 / AVC, H.265 / HEVC, VP8, VP9, AV1 |
+| External subtitles | SRT, ASS, SSA, VTT, SUB, IDX, SUP. GlassPlayer can find subtitles with matching filenames automatically, or you can drag them into the player |
 
-默认优先使用 D3D11 硬件解码。编码、位深、色度采样或分辨率超出显卡能力时可回退到软件解码。遇到画面异常，可在「设置 → 跳转 → 播放与输出」尝试「D3D11 回读」或「软件解码」。
+GlassPlayer prefers D3D11 hardware decoding by default. It can fall back to software decoding when the codec, bit depth, chroma subsampling, or resolution exceeds your GPU’s capabilities. If you encounter display issues, try **D3D11 Copy-Back** or **Software Decoding** under **Settings → Seeking → Playback & Output**.
 
-`.mpv` 和 `.mvp` 文件按内容识别。部分 `.mvp` 是剪辑工程，需要在原软件中导出为视频。加密或受 DRM 保护的内容不在支持范围内。
+GlassPlayer identifies `.mpv` and `.mvp` files by their contents. Some `.mvp` files are editing projects and must be exported as videos from the original application. Encrypted or DRM-protected content is not supported.
 
-### HDR 与 Dolby Vision
+### HDR and Dolby Vision
 
-默认使用「适配显示器」。在「设置 → 跳转 → 播放与输出 → HDR」中可切换输出方式。
+**Match Display** is the default. To change the output mode, go to **Settings → Seeking → Playback & Output → HDR**.
 
-- **原生 HDR 输出** 需要先开启 Windows HDR，并确保显示器和整条输出链路支持 HDR。播放器会向显示端提供片源色彩空间和静态元数据提示。
-- **映射到 SDR** 适用于普通显示器，可将高光压缩到 SDR 的显示范围。
-- **Dolby Vision** 由 FFmpeg 和 libplacebo 读取支持的 RPU 动态元数据并映射到目标显示设备。该路径不透传 Dolby Vision 信号，也不保证完整重建双层 FEL。优先保留动态元数据时，建议关闭 RTX 后处理和插帧。
+- **Native HDR Output** requires Windows HDR to be enabled and HDR support across the entire output chain, including the display. The player provides the display with information about the source color space and static metadata.
+- **Tone Map to SDR** is intended for standard displays. It compresses highlights into the SDR display range.
+- **Dolby Vision:** FFmpeg and libplacebo read supported RPU dynamic metadata and tone map the video for the target display. This path does not pass through a Dolby Vision signal or guarantee full reconstruction of dual-layer FEL content. If preserving dynamic metadata is a priority, turn off RTX post-processing and frame interpolation.
 
-### NVIDIA 视频增强
+### NVIDIA Video Enhancements
 
-在「设置 → 增强」中分别启用，以下两项默认均关闭。具体效果取决于显卡、驱动设置和片源。
+Enable these features individually under **Settings → Enhancements**. Both are off by default. Results depend on your GPU, driver settings, and source video.
 
-| 选项 | 用途 |
+| Option | What it does |
 | --- | --- |
-| 视频超分辨率 · VSR | 按片源尺寸请求最高 2 倍放大，长边上限 3840、短边上限 2160，已达上限时跳过超分辨率 |
-| RTX 视频 HDR | 将 SDR 视频转换为 HDR，原生 HDR 视频无需开启 |
+| RTX Video Super Resolution (VSR) | Requests up to 2× upscaling based on the source dimensions, capped at 3840 pixels on the long edge and 2160 on the short edge. Skips upscaling if the source is already at the limit |
+| RTX Video HDR | Converts SDR video to HDR. Not needed for native HDR video |
 
-## 视频插帧
+## Frame Interpolation
 
-从 **1.1.0** 起，除了 NVIDIA VFG，还可以用 **RIFE** 或 **CPU MVTools** 生成中间帧。按 **Ctrl + ,** 打开「设置 → 增强」，选择「插帧引擎」，开启「生成中间帧」。建议先试 **2×**。以 24 fps 的电影为例，原速播放时每两帧之间补一帧，输出可达 48 fps，片长和音调保持不变。
+Starting with **1.1.0**, GlassPlayer can generate intermediate frames with **RIFE** or **CPU MVTools** as well as NVIDIA VFG. Press **Ctrl + ,**, open **Settings → Enhancements**, choose a **Frame Interpolation Engine**, and turn on **Generate Intermediate Frames**. Start with **2×**. GlassPlayer inserts one frame between each pair of original frames, bringing a 24 fps film to 48 fps at normal speed without changing its running time or audio pitch.
 
-| 插帧引擎 | 推荐配置 | 固定倍率 | 如何获取 |
+| Engine | Recommended hardware | Fixed multipliers | Availability |
 | --- | --- | --- | --- |
-| **NVIDIA VFG** | GeForce RTX 40 / 50 系列 | 2×–8× | 首次使用按需下载 |
-| **RIFE · 测试版** | 支持 Vulkan 的独显，如 RTX 20 / 30 系列、AMD Radeon RX、Intel Arc | 2×、3×、4× | 安装包内置 RIFE 4.22 Lite |
-| **CPU MVTools** | 使用核显或显卡负载较高，建议搭配 6 核及以上 CPU | 2×、3×、4× | 安装包内置 MVTools 29 |
+| **NVIDIA VFG** | GeForce RTX 40 or 50 series | 2×–8× | Download on first use |
+| **RIFE · Beta** | A dedicated GPU with Vulkan support, such as a GeForce RTX 20 or 30 series, AMD Radeon RX, or Intel Arc | 2×, 3×, 4× | RIFE 4.22 Lite included |
+| **CPU MVTools** | Integrated graphics or a busy GPU. A CPU with at least six cores is recommended | 2×, 3×, 4× | MVTools 29 included |
 
-![GlassPlayer 1.1.0 实机截图，右侧选中 CPU MVTools 均衡档，左侧信息卡显示源帧率 24 fps、当前帧率 48 fps](docs/images/interpolation.webp)
+![GlassPlayer 1.1.0 with CPU MVTools set to Balanced on the right. The info card on the left shows 24 fps input and 48 fps output.](docs/images/interpolation.webp)
 
-**画质怎么选？** RIFE 使用神经网络推算中间帧，MVTools 用 CPU 分析前后两帧中物体的移动方向和距离。两者都提供三档画质，只限制计算中间帧时的画面长边，原始帧保留原分辨率。播放器分别记住每个引擎的倍率，以及 RIFE 和 MVTools 各自的画质。
+**Choosing a quality preset.** RIFE uses a neural network to predict intermediate frames. MVTools uses the CPU to estimate how far objects move between frames and in which direction. Both offer three presets that limit the resolution used to generate intermediate frames. Original frames retain their native resolution. GlassPlayer remembers the multiplier for each engine and saves separate quality presets for RIFE and MVTools.
 
-| 画质 | 计算长边上限 | 适用场景 |
+| Preset | Long-edge limit | When to use it |
 | --- | ---: | --- |
-| 性能 | 960 px | 播放 4K 视频或使用较高倍率时出现卡顿 |
-| **均衡（默认）** | **1280 px** | 日常观影，建议从 2× 开始 |
-| 高质量 | 1920 px | 更在意细小文字和画面边缘，建议搭配 2× |
+| Performance | 960 px | If 4K playback or higher multipliers cause stuttering |
+| **Balanced (default)** | **1280 px** | Everyday viewing. Start at 2× |
+| High Quality | 1920 px | For fine text and edge detail. Try 2× first |
 
-两种引擎都会检查相邻原帧，尽量保留静止的文字和高对比度边缘，减少背景移动时内嵌字幕忽明忽暗的现象。快速运动、遮挡和切镜时仍可能出现伪影。
+Both engines compare adjacent source frames to preserve stationary lettering and high-contrast edges. This reduces flicker in burned-in subtitles over moving backgrounds. Fast motion, occlusion, and scene changes can still produce artifacts.
 
-> **遇到卡顿时**，按 **I** 查看「当前帧率」和「丢帧」。如果丢帧数持续增加，先把倍率调回 2×，再降低画质，或暂时关闭 VSR、RTX 视频 HDR。RIFE 仍处于测试阶段，若播放不流畅，请切换引擎或关闭插帧。
+> **If playback stutters**, press **I** to check **Current Frame Rate** and **Dropped Frames**. If the drop count keeps rising, try 2× first, then lower the quality preset or temporarily disable VSR and RTX Video HDR. RIFE is in beta. If stuttering persists, switch engines or turn off interpolation.
 
 <details>
-<summary><strong>自动倍率、插帧条件与 4K 倍速播放</strong></summary>
+<summary><strong>Automatic multipliers, playback conditions, and 4K at higher speeds</strong></summary>
 
-- 插帧默认关闭。首次开启时，默认对帧率不超过屏幕刷新率一半、分辨率不超过 4K 的视频使用 2× 插帧。可修改「帧率条件」和「分辨率条件」，不满足条件时设置页会显示跳过原因。
-- 「目标倍率」可选固定倍率，也可按屏幕刷新率或其一半自动选择整数倍率，最高不超过各引擎的上限。刷新率低于 100 Hz 时，半刷新率选项按完整刷新率计算。
-- RIFE 在自动模式下会根据负载减少补帧数量。VFG 默认开启「4K 倍速自适应插帧」，加速播放 4K 视频时以约 75 fps 为目标调整补帧数量，优先保留原始帧。
-- RIFE 固定 3× 或 4× 并同时开启 VSR 和 RTX 视频 HDR 时，VSR 放大上限分别为 2880 × 1620 和 2560 × 1440，原生 4K 画面不会缩小。
+- Interpolation is off by default. When first enabled, it applies 2× interpolation to videos up to 4K with a frame rate no higher than half the display refresh rate. You can change both limits in Settings. If a video falls outside those limits, the panel shows why interpolation was skipped.
+- **Target Multiplier** lets you choose a fixed multiplier or let GlassPlayer select a whole-number multiplier based on the full or half refresh rate, up to the engine’s limit. On displays below 100 Hz, the half-refresh option uses the full refresh rate.
+- In automatic mode, RIFE can generate fewer frames under heavy load. VFG enables **Adaptive Interpolation for Faster 4K Playback** by default. At speeds above 1×, it adjusts the number of generated frames to target about 75 fps while prioritizing original frames.
+- With both VSR and RTX Video HDR enabled, fixed 3× and 4× RIFE interpolation cap VSR upscaling at 2880 × 1620 and 2560 × 1440 respectively. Native 4K video retains its original resolution.
 
 </details>
 
 <details>
-<summary><strong>按需下载 NVIDIA VFG</strong></summary>
+<summary><strong>Download NVIDIA VFG on demand</strong></summary>
 
-选择「NVIDIA VFG」，点「下载组件」，阅读[许可说明](licenses/NVIDIA-VFG.txt)，选择「同意并启用」。程序从 NVIDIA 官方分发源下载约 **179.1 MiB**，逐个校验 SHA-256。安装后约占 **204 MiB**，建议预留 500 MiB 临时空间。
+Select **NVIDIA VFG**, click **Download Components**, review the [license terms](licenses/NVIDIA-VFG.txt), and select **Agree and Enable**. GlassPlayer downloads about **179.1 MiB** from NVIDIA’s official distribution source and verifies each file’s SHA-256 checksum. The installed components take up about **204 MiB**. Keep **500 MiB** of temporary disk space available.
 
-组件位于安装目录下的 `Components\VFG-1.3.1`，再次开启无需重新下载。无需 Python、PyTorch 或 CUDA Toolkit。普通播放、RIFE、MVTools、VSR 和 RTX 视频 HDR 均不会触发这项下载。
+The components are stored in `Components\VFG-1.3.1` under the installation folder, so you don’t need to download them again when you re-enable VFG. Python, PyTorch, and the CUDA Toolkit are not required. Standard playback, RIFE, MVTools, VSR, and RTX Video HDR do not trigger this download.
 
 </details>
 
-## 快捷键
+## Keyboard Shortcuts
 
-| 操作 | 默认按键 |
+| Action | Default shortcut |
 | --- | --- |
-| 打开视频 / 设置 | `Ctrl + O` / `Ctrl + ,` |
-| 播放或暂停 / 停止 / 静音 | `空格` / `S` / `M` |
-| 后退或前进（默认 5 秒） / 调节音量（最高 200%） | `←` `→` / `↑` `↓` |
-| 大步后退或前进（默认 30 秒） | `Ctrl + ←` / `Ctrl + →` |
-| 临时切换快速与精确定位 | `Shift` + 点击进度条或按 `←` `→` |
-| 上一个 / 下一个 | `Page Up` / `Page Down` |
-| 上一帧 / 下一帧 | `,` / `.` |
-| 降速 / 加速 / 恢复原速 | `[` / `]` / `Backspace` |
-| 原速与指定倍速切换 | `V` |
-| 视频信息 / 音轨和字幕 | `I` / `T` |
-| 播放列表 / 播放历史 | `L` / `H` |
-| 全屏 / 收起面板或退出全屏 | 双击画面、`F` 或 `F11` / `Esc` |
+| Open video / Open Settings | `Ctrl + O` / `Ctrl + ,` |
+| Play or pause / Stop / Mute | `Space` / `S` / `M` |
+| Seek backward or forward (5 seconds by default) / Adjust volume (up to 200%) | `←` `→` / `↑` `↓` |
+| Longer jump backward or forward (30 seconds by default) | `Ctrl + ←` / `Ctrl + →` |
+| Temporarily switch between fast and exact seeking | Hold `Shift` and click the seek bar or press `←` or `→` |
+| Previous / Next | `Page Up` / `Page Down` |
+| Previous frame / Next frame | `,` / `.` |
+| Slow down / Speed up / Reset to normal speed | `[` / `]` / `Backspace` |
+| Toggle between normal speed and the configured speed | `V` |
+| Video info / Audio tracks and subtitles | `I` / `T` |
+| Playlist / Playback history | `L` / `H` |
+| Pop out the video, and back | `P` |
+| Toggle fullscreen / Close a panel or exit fullscreen | Double-click the video, `F`, or `F11` / `Esc` |
 
-## Windows 集成
+## Windows Integration
 
-- **右键菜单与默认应用。** 安装后右键视频选择「在 GlassPlayer 中打开」。Windows 11 上可查看「显示更多选项」。要按扩展名关联，在「设置 → 系统」点击「注册并设置默认应用」，然后在 Windows 中确认。
-- **资源管理器缩略图。** 开启「视频缩略图」，在资源管理器中切换到「中等图标」或「大图标」视图。它与播放列表缩略图相互独立。移动安装目录前请关闭该选项，以恢复原处理器。
-- **更新与数据。** 默认启动时检查 GitHub 正式版，有新版时设置按钮会显示绿点，由你决定是否下载安装。可在设置底部关闭自动检查。偏好、列表、历史和窗口位置保存在 `%LOCALAPPDATA%\GlassPlayer\settings.json`，卸载后仍会保留。
+- **Context menu and default apps.** After installation, right-click a video and choose **Open in GlassPlayer**. On Windows 11, this may appear under **Show more options**. To associate GlassPlayer with file extensions, click **Register and Set as Default App** under **Settings → System**, then confirm in Windows.
+- **File Explorer thumbnails.** Enable **Video Thumbnails**, then switch File Explorer to **Medium icons** or **Large icons**. This setting is independent of playlist thumbnails. Turn it off before moving the installation folder to restore the previous thumbnail handler.
+- **Updates and data.** By default, GlassPlayer checks for stable releases on GitHub at startup. When a new version is available, a green dot appears on the Settings button. You decide whether to download and install it. You can disable automatic checks at the bottom of Settings. Preferences, playlists, playback history, and window position are stored in `%LOCALAPPDATA%\GlassPlayer\settings.json` and are kept after uninstalling.
 
-## 🎉同类轻量级Rust重写软件（完善中）
+## 🎉 Related Lightweight Apps Rebuilt in Rust (In Development)
 
-- 🌟 [GlassImage](https://github.com/Evelynn226/GlassImage) 全能图片查看器
-- 🌟 [GlassReader](https://github.com/Evelynn226/GlassReader) PDF、MD、EPUB三合一阅读器
-- 🌟 [GlassPlayer](https://github.com/Evelynn226/GlassPlayer) 现代视频播放器
-- [GlassClip](https://github.com/Evelynn226/GlassClip) 剪贴板 
-- [GlassZip](https://github.com/Evelynn226/GlassZip) 解压缩软件 
-- [GlassPulse](https://github.com/Evelynn226/GlassPulse) 性能监控浮窗
-- [GlassNote](https://github.com/Evelynn226/GlassNote) 文本代码编辑器
+- 🌟 [GlassImage](https://github.com/Evelynn226/GlassImage) — Versatile image viewer
+- 🌟 [GlassReader](https://github.com/Evelynn226/GlassReader) — All-in-one PDF, Markdown, and EPUB reader
+- 🌟 [GlassPlayer](https://github.com/Evelynn226/GlassPlayer) — Modern video player
+- [GlassClip](https://github.com/Evelynn226/GlassClip) — Clipboard manager
+- [GlassZip](https://github.com/Evelynn226/GlassZip) — Archive tool
+- [GlassPulse](https://github.com/Evelynn226/GlassPulse) — Performance monitoring overlay
+- [GlassNote](https://github.com/Evelynn226/GlassNote) — Text and code editor
 
-## 😊Glass系列产品小Q&A
+## 😊 Glass Series Q&A
+
 <details>
-<summary>📌为什么要做Glass？</summary>
+<summary>📌 Why did you start Glass?</summary>
 
-> 作为一个注重视觉设计的人，我过去常年使用 Mac 系统。随着 AI 技术的发展，我逐渐转向了 Windows 平台。但习惯了苹果简洁、优雅的设计美学后，总觉得 Windows 上很难找到一款真正符合自己审美的软件。
-于是，我决定亲自动手，打造一款自己喜欢的软件。
-特别感谢 [Rustyfiles](https://github.com/gelenmedya/rustyfiles)，为本项目提供了宝贵的开发灵感。
+> I care a lot about visual design, and I spent years using a Mac. As AI tools evolved, I gradually moved to Windows. I’d grown used to Apple’s clean, elegant design, and it was hard to find Windows apps that felt right to me. So I decided to build the apps I wanted to use.
+>
+> Special thanks to [RustyFiles](https://github.com/gelenmedya/rustyfiles) for inspiring this project.
 
 </details>
 
 <details>
-<summary>📌会不会做全平台？</summary>
+<summary>📌 Will Glass come to other platforms?</summary>
 
-> 项目最初只是为了满足自己的使用需求，因此暂时不会投入额外精力进行跨平台适配或兼容性测试。
-目前，所有项目均基于我自己的使用环境进行开发和测试：Windows 11 最新版本、NVIDIA 40系显卡，以及 4K 160Hz HDR 显示器。
-
-</details>
-
-<details>
-<summary>📌用什么工具写的？</summary>
-
-> 设计方面，所有产品均由我绘制原型图；开发方面，则采用 O&A 两家顶尖商业大模型协同完成编写，结合各自的优势进行开发与优化。
+> I started these projects to meet my own needs, so I’m not planning to spend extra time on ports or cross-platform compatibility testing for now. I develop and test all the apps on my own setup, with the latest Windows 11 release, an NVIDIA RTX 40-series GPU, and a 4K 160 Hz HDR display.
 
 </details>
 
 <details>
-<summary>📌后续计划？</summary>
+<summary>📌 What tools do you use?</summary>
 
-> 目前，我的个人电脑已经全面换装 Glass 系列产品。现有产品在后续修复一些小 Bug 后，便会进入相对稳定的维护阶段。除非有特别值得加入的新功能，否则不会再进行大规模更新。如果有好的功能建议，欢迎通过 Issues 提出。当然，这并不意味着 Glass 系列就此停下脚步，未来也有可能推出全新的 Glass 系列产品。
+> I draw the prototypes for every app myself. For development, I use two leading commercial AI models from O and A, drawing on each model’s strengths to write and refine the code.
 
 </details>
 
-## 从源码构建
+<details>
+<summary>📌 What’s next?</summary>
 
-准备 Windows x64、Rust stable MSVC、Visual Studio C++ 生成工具、Windows SDK、PowerShell、curl 和支持 7z 的 tar。首次构建需要联网获取依赖，包括固定版本的 rf-gpui、rf-glass、libmpv、VapourSynth、MVTools 插件以及 RIFE 插件和模型。构建脚本会校验下载的二进制归档。
+> I’ve switched over to Glass apps on my own PC. Once I’ve fixed a few remaining bugs, I plan to focus on maintenance. I’ll save major updates for features that really earn their place. If you have a suggestion, please open an issue. I may also add entirely new apps to the Glass series in the future.
+
+</details>
+
+## Building from Source
+
+You’ll need Windows x64, the stable Rust toolchain for MSVC, Visual Studio C++ Build Tools, the Windows SDK, PowerShell, curl, and a version of tar with 7z support. The first build requires an internet connection to download dependencies, including pinned versions of rf-gpui, rf-glass, libmpv, VapourSynth, the RIFE plugin and model, and the MVTools plugin. The build script verifies the downloaded binary archives.
 
 ```powershell
 .\tools\build.ps1
@@ -249,19 +291,19 @@ cargo clippy --release --locked --all-targets -- -D warnings
 ```
 
 <details>
-<summary><strong>生成安装程序与 SHA-256 校验文件</strong></summary>
+<summary><strong>Build the installer and generate SHA-256 checksum files</strong></summary>
 
-另需 Inno Setup 6.7 和 Python 3。按实际安装位置调整 `ISCC.exe` 路径，输出位于 `dist\`。
+This also requires Inno Setup 6.7 and Python 3. Update the path to `ISCC.exe` to match your installation. Build artifacts are written to `dist\`.
 
 ```powershell
 .\tools\build.ps1 -Iscc 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 python tools/pack.py
 ```
 
-工程自带 CUDA 色彩转换所需的 PTX。只有重建 PTX 时才需要 NVRTC 12.8 和 `tools/ptx.py`。
+The repository includes the PTX needed for CUDA color conversion. NVRTC 12.8 and `tools/ptx.py` are only needed if you want to rebuild the PTX.
 
 </details>
 
-[项目主页](https://github.com/Evelynn226/GlassPlayer) · [第三方组件与许可](THIRD-PARTY.md) · [rf-gpui 许可](licenses/rf-gpui-Apache.txt) · [rf-glass 许可](licenses/rf-glass-MIT.txt)
+[Original Project](https://github.com/Evelynn226/GlassPlayer) · [Third-Party Components and Licenses](THIRD-PARTY.md) · [rf-gpui License](licenses/rf-gpui-Apache.txt) · [rf-glass License](licenses/rf-glass-MIT.txt)
 
-<sub>插帧设置图取自 GlassPlayer 1.1.0，其余展示图取自 0.3.0 实机界面，使用原创湖景示例片段和 SDR 输出。主图另加背景，信息卡为局部截图。实际玻璃效果随桌面和设置变化，截图仅用于展示界面。</sub>
+<sub>The frame interpolation screenshot shows GlassPlayer 1.1.0. The other screenshots show version 0.3.0. All use original lake-scene footage and SDR output. A background was added to the main screenshot, and the video info card is shown as a cropped screenshot. The actual glass effect varies with your desktop and settings. These screenshots are intended to showcase the interface only.</sub>
